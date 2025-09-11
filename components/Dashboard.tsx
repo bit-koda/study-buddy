@@ -8,6 +8,7 @@ import AiAssistant from './AiAssistant';
 import PartnerFinder from './PartnerFinder';
 import Settings from './Settings';
 import Groups from './Groups';
+import GroupChat from './GroupChat'; // Import the new component
 
 interface DashboardProps {
   user: FirebaseUser;
@@ -18,6 +19,7 @@ type View = 'assistant' | 'partners' | 'groups' | 'settings';
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [currentView, setCurrentView] = useState<View>('assistant');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
   const handleLogout = async () => {
     try {
@@ -28,13 +30,17 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   };
 
   const renderView = () => {
+    if (currentView === 'groups' && selectedGroupId) {
+      return <GroupChat groupId={selectedGroupId} user={user} onBack={() => setSelectedGroupId(null)} />;
+    }
+    
     switch (currentView) {
       case 'assistant':
         return <AiAssistant user={user} />;
       case 'partners':
         return <PartnerFinder user={user} />;
       case 'groups':
-        return <Groups user={user} />;
+        return <Groups user={user} onGroupSelect={setSelectedGroupId} />;
       case 'settings':
         return <Settings user={user} />;
       default:
@@ -43,6 +49,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   };
   
   const getTitle = () => {
+    if (currentView === 'groups' && selectedGroupId) {
+        return 'Group Chat';
+    }
     switch (currentView) {
       case 'assistant': return 'AI Assistant';
       case 'partners': return 'Partner Finder';
@@ -56,7 +65,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     <div className="flex h-screen bg-slate-100 text-slate-800">
       <Sidebar
         currentView={currentView}
-        setCurrentView={setCurrentView}
+        setCurrentView={(view) => {
+            setCurrentView(view);
+            setSelectedGroupId(null); // Reset group selection when changing main view
+        }}
         isOpen={isSidebarOpen}
         setIsOpen={setSidebarOpen}
       />

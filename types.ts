@@ -53,3 +53,13 @@ export interface Group {
     createdBy: string; // user UID
     createdAt: Timestamp;
 }
+
+export interface GroupChatMessage {
+  id?: string;
+  groupId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  text: string;
+  timestamp: Timestamp;
+}
