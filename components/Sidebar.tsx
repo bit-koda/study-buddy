@@ -1,0 +1,85 @@
+import React from 'react';
+
+type View = 'assistant' | 'partners' | 'groups' | 'settings';
+
+interface SidebarProps {
+  currentView: View;
+  setCurrentView: (view: View) => void;
+  isOpen: boolean;
+  setIsOpen: (isOpen: boolean) => void;
+}
+
+const NavItem: React.FC<{
+  view: View;
+  currentView: View;
+  setCurrentView: (view: View) => void;
+  setIsOpen: (isOpen: boolean) => void;
+  icon: JSX.Element;
+  label: string;
+}> = ({ view, currentView, setCurrentView, setIsOpen, icon, label }) => {
+  const isActive = currentView === view;
+  const baseClasses = 'flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors w-full';
+  const activeClasses = 'bg-indigo-100 text-indigo-700';
+  const inactiveClasses = 'text-slate-600 hover:bg-slate-200';
+
+  return (
+    <button
+      onClick={() => {
+        setCurrentView(view);
+        setIsOpen(false);
+      }}
+      className={`${baseClasses} ${isActive ? activeClasses : inactiveClasses}`}
+    >
+      {React.cloneElement(icon, { className: "h-5 w-5 mr-3"})}
+      {label}
+    </button>
+  );
+};
+
+const GraduationCapIcon = ({className = ""}) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={`h-8 w-8 text-indigo-500 ${className}`} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M21.513 6.941L12.52 2.215a1.002 1.002 0 00-1.04 0l-8.992 4.726A1 1 0 002 7.85v4.445a1 1 0 00.5.866l8.513 4.914a2.5 2.5 0 002.474 0l8.513-4.914a1 1 0 00.5-.866V7.85a1 1 0 00-.487-.909zm-9.513 12.332L3 14.49v-4.322l9 4.73v4.575zm0-5.727L4.858 9.274l7.142-3.75 7.142 3.75-8.142 4.273zM21 14.49l-8 4.783v-4.575l9-4.73v4.322z" />
+    </svg>
+);
+const AssistantIcon = ({className = ""}) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 20 20" fill="currentColor">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM5 9a1 1 0 00-1 1v1a1 1 0 102 0v-1a1 1 0 00-1-1zm5 0a1 1 0 00-1 1v1a1 1 0 102 0v-1a1 1 0 00-1-1zm4 1a1 1 0 100-2 1 1 0 000 2zM6.343 14.343a.5.5 0 01.707 0L10 17.293l2.95-2.95a.5.5 0 01.707.707l-3.303 3.303a.5.5 0 01-.707 0l-3.303-3.303a.5.5 0 010-.707z" clipRule="evenodd" />
+    </svg>
+);
+const PartnersIcon = ({className = ""}) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 20 20" fill="currentColor">
+        <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
+    </svg>
+);
+const GroupsIcon = ({className = ""}) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.124-1.282-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.124-1.282.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+    </svg>
+);
+const SettingsIcon = ({className = ""}) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 20 20" fill="currentColor">
+        <path fillRule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
+    </svg>
+);
+
+const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isOpen, setIsOpen }) => {
+  return (
+    <>
+      <div className={`fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setIsOpen(false)}></div>
+      <aside className={`fixed lg:relative inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-40 transform ${isOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 ease-in-out`}>
+        <div className="flex items-center justify-center h-16 border-b border-slate-200 flex-shrink-0 px-4">
+            <GraduationCapIcon />
+            <span className="ml-2 text-xl font-bold text-slate-800">Study Buddy</span>
+        </div>
+        <nav className="p-4 space-y-2">
+            <NavItem view="assistant" {...{ currentView, setCurrentView, setIsOpen }} icon={<AssistantIcon />} label="AI Assistant" />
+            <NavItem view="partners" {...{ currentView, setCurrentView, setIsOpen }} icon={<PartnersIcon />} label="Find Partners" />
+            <NavItem view="groups" {...{ currentView, setCurrentView, setIsOpen }} icon={<GroupsIcon />} label="Study Groups" />
+            <NavItem view="settings" {...{ currentView, setCurrentView, setIsOpen }} icon={<SettingsIcon />} label="Settings" />
+        </nav>
+      </aside>
+    </>
+  );
+};
+
+export default Sidebar;
