@@ -1,7 +1,10 @@
-import type { User } from 'firebase/auth';
-import type { Timestamp } from 'firebase/firestore';
 
-export type { User as FirebaseUser };
+// Fix: Use firebase v8 compat types for User and Timestamp.
+import type firebase from 'firebase/compat/app';
+import 'firebase/compat/auth';
+import 'firebase/compat/firestore';
+
+export type FirebaseUser = firebase.User;
 
 export enum StudyTime {
   Morning = 'Morning',
@@ -41,7 +44,7 @@ export interface ChatMessage {
   id?: string;
   role: 'user' | 'model';
   text: string;
-  timestamp?: Timestamp;
+  timestamp?: firebase.firestore.Timestamp;
 }
 
 export interface Group {
@@ -51,7 +54,7 @@ export interface Group {
     description: string;
     members: string[]; // array of user UIDs
     createdBy: string; // user UID
-    createdAt: Timestamp;
+    createdAt: firebase.firestore.Timestamp;
 }
 
 export interface GroupChatMessage {
@@ -61,5 +64,5 @@ export interface GroupChatMessage {
   senderName: string;
   senderAvatar: string;
   text: string;
-  timestamp: Timestamp;
+  timestamp: firebase.firestore.Timestamp;
 }

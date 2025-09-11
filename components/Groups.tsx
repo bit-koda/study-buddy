@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, onSnapshot, doc, updateDoc, arrayUnion, arrayRemove, orderBy, deleteDoc } from 'firebase/firestore';
+import firebase from 'firebase/compat/app';
 import { db } from '../firebaseConfig';
 import type { FirebaseUser, Group } from '../types';
 import Card from './common/Card';
@@ -17,10 +17,11 @@ const Groups: React.FC<GroupsProps> = ({ user, onGroupSelect }) => {
 
   useEffect(() => {
     setLoading(true);
-    const groupsCol = collection(db, 'groups');
-    const q = query(groupsCol, orderBy('createdAt', 'desc'));
+    // Fix: Use v8 syntax for collection, query, and onSnapshot
+    const groupsCol = db.collection('groups');
+    const q = groupsCol.orderBy('createdAt', 'desc');
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = q.onSnapshot((snapshot) => {
       const fetchedGroups = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
@@ -36,24 +37,27 @@ const Groups: React.FC<GroupsProps> = ({ user, onGroupSelect }) => {
   }, []);
 
   const handleJoinGroup = async (groupId: string) => {
-    const groupRef = doc(db, 'groups', groupId);
-    await updateDoc(groupRef, {
-      members: arrayUnion(user.uid),
+    // Fix: Use v8 syntax for doc, updateDoc, and arrayUnion
+    const groupRef = db.collection('groups').doc(groupId);
+    await groupRef.update({
+      members: firebase.firestore.FieldValue.arrayUnion(user.uid),
     });
   };
 
   const handleLeaveGroup = async (groupId: string) => {
-    const groupRef = doc(db, 'groups', groupId);
-    await updateDoc(groupRef, {
-      members: arrayRemove(user.uid),
+    // Fix: Use v8 syntax for doc, updateDoc, and arrayRemove
+    const groupRef = db.collection('groups').doc(groupId);
+    await groupRef.update({
+      members: firebase.firestore.FieldValue.arrayRemove(user.uid),
     });
   };
   
   const handleDeleteGroup = async (groupId: string) => {
     if (window.confirm("Are you sure you want to permanently delete this group?")) {
         try {
-            const groupRef = doc(db, 'groups', groupId);
-            await deleteDoc(groupRef);
+            // Fix: Use v8 syntax for doc and deleteDoc
+            const groupRef = db.collection('groups').doc(groupId);
+            await groupRef.delete();
         } catch (error) {
             console.error("Error deleting group:", error);
             alert("Failed to delete group. Please try again.");

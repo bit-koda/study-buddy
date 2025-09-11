@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
+import firebase from 'firebase/compat/app';
 import type { Chat } from '@google/genai';
 import type { ChatMessage, FirebaseUser } from '../types';
 import { db } from '../firebaseConfig';
@@ -28,10 +28,11 @@ const AiAssistant: React.FC<AiAssistantProps> = ({ user }) => {
 
     chatRef.current = null; // Reset chat session when user changes
     setIsLoadingHistory(true);
-    const messagesCol = collection(db, 'users', user.uid, 'messages');
-    const q = query(messagesCol, orderBy('timestamp'));
+    // Fix: Use v8 syntax for collection, query, and onSnapshot
+    const messagesCol = db.collection('users').doc(user.uid).collection('messages');
+    const q = messagesCol.orderBy('timestamp');
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = q.onSnapshot((snapshot) => {
       const history: ChatMessage[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatMessage));
       setMessages(history);
 
@@ -56,10 +57,11 @@ const AiAssistant: React.FC<AiAssistantProps> = ({ user }) => {
   }, [user]);
   
   const saveMessage = useCallback(async (message: Omit<ChatMessage, 'id' | 'timestamp'>) => {
-    const messagesCol = collection(db, 'users', user.uid, 'messages');
-    await addDoc(messagesCol, {
+    // Fix: Use v8 syntax for collection, addDoc, and serverTimestamp
+    const messagesCol = db.collection('users').doc(user.uid).collection('messages');
+    await messagesCol.add({
       ...message,
-      timestamp: serverTimestamp(),
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
   }, [user.uid]);
 

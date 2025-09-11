@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
 import type { FirebaseUser, UserProfile } from '../types';
 import { calculateCompatibility } from '../utils/fuzzyLogic';
@@ -22,9 +21,10 @@ const PartnerFinder: React.FC<PartnerFinderProps> = ({ user }) => {
     setLoading(true);
     try {
       // Fetch current user's profile to get their preferences
-      const userDocRef = doc(db, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
-      if (!userDocSnap.exists()) {
+      // Fix: Use v8 syntax for doc and getDoc
+      const userDocRef = db.collection('users').doc(user.uid);
+      const userDocSnap = await userDocRef.get();
+      if (!userDocSnap.exists) {
         console.error("Current user profile not found!");
         setLoading(false);
         return;
@@ -32,9 +32,10 @@ const PartnerFinder: React.FC<PartnerFinderProps> = ({ user }) => {
       const currentUserData = userDocSnap.data() as UserProfile;
 
       // Fetch all other users from the 'users' collection
-      const usersCol = collection(db, 'users');
-      const q = query(usersCol, where('uid', '!=', user.uid));
-      const querySnapshot = await getDocs(q);
+      // Fix: Use v8 syntax for collection, query, and getDocs
+      const usersCol = db.collection('users');
+      const q = usersCol.where('uid', '!=', user.uid);
+      const querySnapshot = await q.get();
       
       const potentialPartners = querySnapshot.docs.map(doc => doc.data() as UserProfile);
       

@@ -1,10 +1,6 @@
+
 import React, { useState } from 'react';
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword,
-  updateProfile
-} from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+// Fix: Remove v9 auth and firestore imports as methods will be called on the service objects directly.
 import { auth, db } from '../firebaseConfig';
 import Card from './common/Card';
 import { StudyTime, StudyStyle, SubjectStrength } from '../types';
@@ -24,14 +20,21 @@ const Login: React.FC = () => {
 
     try {
       if (isLoginView) {
-        await signInWithEmailAndPassword(auth, email, password);
+        // Fix: Use v8-style signInWithEmailAndPassword method.
+        await auth.signInWithEmailAndPassword(email, password);
       } else {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        // Fix: Use v8-style createUserWithEmailAndPassword method.
+        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
         const user = userCredential.user;
-        await updateProfile(user, { displayName: name });
+        if (!user) {
+          throw new Error("User creation failed.");
+        }
+        // Fix: Use v8-style updateProfile method on the user object.
+        await user.updateProfile({ displayName: name });
 
         // Create user profile in Firestore
-        await setDoc(doc(db, "users", user.uid), {
+        // Fix: Use v8-style Firestore set method.
+        await db.collection("users").doc(user.uid).set({
           uid: user.uid,
           name,
           email: user.email,

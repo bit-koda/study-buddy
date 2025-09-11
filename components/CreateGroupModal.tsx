@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import firebase from 'firebase/compat/app';
 import { db } from '../firebaseConfig';
 import type { FirebaseUser } from '../types';
 import Card from './common/Card';
@@ -27,13 +27,14 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ user, onClose }) =>
     setIsCreating(true);
 
     try {
-      await addDoc(collection(db, 'groups'), {
+      // Fix: Use v8 syntax for addDoc, collection, and serverTimestamp
+      await db.collection('groups').add({
         name: groupName,
         subject,
         description,
         createdBy: user.uid,
         members: [user.uid],
-        createdAt: serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
       onClose();
     } catch (err) {

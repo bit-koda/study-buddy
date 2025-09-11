@@ -1,5 +1,6 @@
+
 import React, { useState } from 'react';
-import { signOut } from 'firebase/auth';
+// Fix: Remove v9 signOut import.
 import { auth } from '../firebaseConfig';
 import type { FirebaseUser } from '../types';
 import Sidebar from './Sidebar';
@@ -23,7 +24,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      // Fix: Use v8-style signOut method.
+      await auth.signOut();
     } catch (error) {
       console.error('Error signing out:', error);
     }

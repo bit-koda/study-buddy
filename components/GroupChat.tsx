@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { doc, getDoc, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import firebase from 'firebase/compat/app';
 import { db } from '../firebaseConfig';
 import type { FirebaseUser, Group, GroupChatMessage, UserProfile } from '../types';
 import Card from './common/Card';
@@ -24,27 +24,35 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
 
   useEffect(() => {
     setLoading(true);
-    const groupRef = doc(db, 'groups', groupId);
+    // Fix: Use v8 syntax for doc and onSnapshot
+    const groupRef = db.collection('groups').doc(groupId);
 
-    const unsubGroup = onSnapshot(groupRef, async (docSnap) => {
-      if (docSnap.exists()) {
+    const unsubGroup = groupRef.onSnapshot(async (docSnap) => {
+      if (docSnap.exists) {
         const groupData = { id: docSnap.id, ...docSnap.data() } as Group;
         setGroup(groupData);
 
         // Fetch member profiles
-        const memberPromises = groupData.members.map(uid => getDoc(doc(db, 'users', uid)));
+        // Fix: Use v8 syntax for doc and getDoc
+        const memberPromises = groupData.members.map(uid => db.collection('users').doc(uid).get());
         const memberDocs = await Promise.all(memberPromises);
-        const memberProfiles = memberDocs.map(mdoc => mdoc.data() as UserProfile);
+        const memberProfiles = memberDocs
+          .filter(doc => doc.exists)
+          .map(mdoc => mdoc.data() as UserProfile);
         setMembers(memberProfiles);
       } else {
         console.error("Group not found!");
       }
       setLoading(false);
+    }, (error) => {
+        console.error("Error fetching group details:", error);
+        setLoading(false); // Ensure loading stops on error
     });
 
-    const messagesRef = collection(db, 'groups', groupId, 'messages');
-    const q = query(messagesRef, orderBy('timestamp'));
-    const unsubMessages = onSnapshot(q, (snapshot) => {
+    // Fix: Use v8 syntax for collection, query, and onSnapshot
+    const messagesRef = db.collection('groups').doc(groupId).collection('messages');
+    const q = messagesRef.orderBy('timestamp');
+    const unsubMessages = q.onSnapshot((snapshot) => {
       const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as GroupChatMessage));
       setMessages(msgs);
     });
@@ -59,14 +67,15 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
     e.preventDefault();
     if (!newMessage.trim()) return;
 
-    const messagesRef = collection(db, 'groups', groupId, 'messages');
-    await addDoc(messagesRef, {
+    // Fix: Use v8 syntax for collection, addDoc, and serverTimestamp
+    const messagesRef = db.collection('groups').doc(groupId).collection('messages');
+    await messagesRef.add({
       groupId,
       senderId: user.uid,
       senderName: user.displayName || 'Anonymous',
       senderAvatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/200/200`,
       text: newMessage,
-      timestamp: serverTimestamp(),
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
     setNewMessage('');
   };
