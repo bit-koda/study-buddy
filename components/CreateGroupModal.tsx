@@ -27,15 +27,20 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ user, onClose }) =>
     setIsCreating(true);
 
     try {
-      // Fix: Use v8 syntax for addDoc, collection, and serverTimestamp
-      await db.collection('groups').add({
-        name: groupName,
-        subject,
-        description,
+      // Fix: Use v8 syntax for collection and add
+      const docRef = await db.collection('groups').add({
+        name: groupName.trim(),
+        subject: subject.trim(),
+        description: description.trim(),
         createdBy: user.uid,
         members: [user.uid],
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
+
+      // Reset form
+      setGroupName('');
+      setSubject(SubjectStrength.STEM);
+      setDescription('');
       onClose();
     } catch (err) {
       console.error("Error creating group:", err);
@@ -84,14 +89,16 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ user, onClose }) =>
             </select>
           </div>
           <div>
-            <label htmlFor="description" className="block text-sm font-medium text-slate-700">Description (Optional)</label>
+            <label htmlFor="description" className="block text-sm font-medium text-slate-700">Description <span className="text-slate-500">(Optional)</span></label>
             <textarea
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md shadow-sm"
+              placeholder="Describe your study group goals, meeting schedule, or what members should expect..."
+              className="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             />
+            <p className="mt-1 text-xs text-slate-500">Help others understand what your group is about</p>
           </div>
           {error && <p className="text-sm text-red-500">{error}</p>}
           <div className="flex justify-end pt-2">

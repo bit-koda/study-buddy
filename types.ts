@@ -34,6 +34,12 @@ export interface UserProfile {
   studyTime: StudyTime;
   studyStyle: StudyStyle;
   subjectStrength: SubjectStrength;
+  // Study tracking fields
+  studySessions?: number;
+  totalStudyHours?: number;
+  lastStudyDate?: firebase.firestore.Timestamp;
+  streak?: number;
+  level?: number;
 }
 
 // UserPreferences can be a subset or the same as UserProfile for compatibility calculation
@@ -65,4 +71,35 @@ export interface GroupChatMessage {
   senderAvatar: string;
   text: string;
   timestamp: firebase.firestore.Timestamp;
+}
+
+export interface Resource {
+  id: string;
+  resourceId?: string; // For compatibility with existing resources
+  title: string;
+  description: string;
+  fileUrl: string;
+  type: string; // document, video, link
+  isProtected: boolean;
+  password?: string;
+  partnerIds?: string[];
+  createdBy: string;
+  createdAt: firebase.firestore.Timestamp;
+  visibility: 'public' | 'private' | 'partners';
+}
+
+export interface Notification {
+  id: string;
+  type: "message" | "system" | "achievement";
+  title?: string;
+  message: string;
+  receiverId: string;
+  senderId?: string;
+  senderName?: string;
+  senderAvatar?: string;
+  timestamp: firebase.firestore.Timestamp;
+  read: boolean;
+  chatId?: string;
+  groupId?: string;
+  actionType?: string;
 }

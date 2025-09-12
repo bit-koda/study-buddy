@@ -1,8 +1,9 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 // Fix: Remove v9 signOut import.
-import { auth } from '../firebaseConfig';
-import type { FirebaseUser } from '../types';
+import { auth, db } from '../firebaseConfig';
+import type { FirebaseUser, UserProfile } from '../types';
+import Resources from './Resources';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import AiAssistant from './AiAssistant';
@@ -10,17 +11,51 @@ import PartnerFinder from './PartnerFinder';
 import Settings from './Settings';
 import Groups from './Groups';
 import GroupChat from './GroupChat'; // Import the new component
+import Leaderboard from './Leaderboard';
+import StudyProgressReport from './StudyProgressReport';
 
 interface DashboardProps {
   user: FirebaseUser;
 }
 
-type View = 'assistant' | 'partners' | 'groups' | 'settings';
+type View = 'assistant' | 'partners' | 'groups' | 'settings' | 'leaderboard' | 'resources' | 'report';
 
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [currentView, setCurrentView] = useState<View>('assistant');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<Partial<UserProfile>>({});
+  
+  // Fetch user profile data for header display
+  useEffect(() => {
+    if (!user || !user.uid) return;
+    
+    const fetchUserProfile = async () => {
+      try {
+        const docRef = db.collection('users').doc(user.uid);
+        const docSnap = await docRef.get();
+        if (docSnap.exists) {
+          setUserProfile(docSnap.data() as UserProfile);
+        }
+      } catch (error) {
+        console.error('Error fetching user profile:', error);
+      }
+    };
+    
+    fetchUserProfile();
+    
+    // Set up real-time listener for updates to user profile
+    const unsubscribe = db.collection('users').doc(user.uid)
+      .onSnapshot((doc) => {
+        if (doc.exists) {
+          setUserProfile(doc.data() as UserProfile);
+        }
+      }, (error) => {
+        console.error('Error listening to profile changes:', error);
+      });
+      
+    return () => unsubscribe();
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -28,6 +63,25 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       await auth.signOut();
     } catch (error) {
       console.error('Error signing out:', error);
+    }
+  };
+  
+  const handleNotificationAction = (type: string, data: any) => {
+    // Handle different notification actions
+    switch (type) {
+      case 'chat':
+        // Open chat with a user
+        setCurrentView('partners');
+        break;
+      case 'group':
+        // Open group chat
+        if (data.groupId) {
+          setCurrentView('groups');
+          setSelectedGroupId(data.groupId);
+        }
+        break;
+      default:
+        break;
     }
   };
 
@@ -43,8 +97,14 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         return <PartnerFinder user={user} />;
       case 'groups':
         return <Groups user={user} onGroupSelect={setSelectedGroupId} />;
+      case 'resources':
+        return <Resources user={user} />;
       case 'settings':
         return <Settings user={user} />;
+      case 'leaderboard':
+        return <Leaderboard />;
+      case 'report':
+        return <StudyProgressReport userId={user.uid} />;
       default:
         return <AiAssistant user={user} />;
     }
@@ -58,7 +118,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'assistant': return 'AI Assistant';
       case 'partners': return 'Partner Finder';
       case 'groups': return 'Study Groups';
+      case 'resources': return 'Study Resources';
       case 'settings': return 'Settings';
+      case 'leaderboard': return 'Study Leaderboard';
+      case 'report': return 'Study Progress Report';
       default: return 'Dashboard';
     }
   };
@@ -78,8 +141,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         <Header
           title={getTitle()}
           user={user}
+          userStreak={userProfile.streak}
+          userLevel={userProfile.level}
           onLogout={handleLogout}
           onMenuClick={() => setSidebarOpen(true)}
+          onNotificationAction={handleNotificationAction}
         />
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-8">
           {renderView()}

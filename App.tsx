@@ -22,9 +22,13 @@ const App: React.FC = () => {
     setIsCheckingConnection(true);
     setFirestoreError(null); // Reset error before retrying
     try {
-      // Perform a simple server-only read.
-      // This helps distinguish between "no database" and "no permission".
-      await db.collection('__health_check__').doc('__test__').get({ source: 'server' });
+  // Perform a simple server-only read.
+  // Use a non-reserved collection name for the health check. Firestore
+  // reserves collection names wrapped in double underscores (e.g. __name__)
+  // which will cause an error when accessed. Use `health_check` instead.
+  // Avoid reserved document IDs that start/end with double underscores.
+  // Use a simple non-reserved doc id for the health check.
+  await db.collection('health_check').doc('health_check_doc').get({ source: 'server' });
       // If successful, it means the database exists and rules are open.
       setFirestoreError(null);
     } catch (error: any) {

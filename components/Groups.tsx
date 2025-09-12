@@ -95,11 +95,18 @@ const Groups: React.FC<GroupsProps> = ({ user, onGroupSelect }) => {
                         <div className="p-6 flex-1">
                         <span className="px-2 py-1 text-xs font-semibold text-indigo-800 bg-indigo-100 rounded-full">{group.subject}</span>
                         <h3 className="mt-3 text-lg font-bold text-slate-900">{group.name}</h3>
-                        <p className="mt-2 text-sm text-slate-600 h-16 overflow-hidden text-ellipsis">{group.description || 'No description provided.'}</p>
+                        <p className="mt-2 text-sm text-slate-600 h-16 overflow-hidden text-ellipsis">
+                          {group.description && group.description.trim() ? group.description : 'No description provided.'}
+                        </p>
                         </div>
                         <div className="bg-slate-50 p-4 flex justify-between items-center rounded-b-xl border-t border-slate-200">
                             <div className="text-sm text-slate-500">
-                                {group.members.length} Member{group.members.length !== 1 && 's'}
+                                <div>{group.members.length} Member{group.members.length !== 1 && 's'}</div>
+                                {group.createdAt && (
+                                    <div className="text-xs">
+                                        Created {new Date(group.createdAt.toDate()).toLocaleDateString()}
+                                    </div>
+                                )}
                             </div>
                             <div className="flex items-center space-x-2" onClick={(e) => e.stopPropagation()}>
                                 {isCreator && (
