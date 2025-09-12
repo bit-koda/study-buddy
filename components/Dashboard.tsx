@@ -21,7 +21,7 @@ interface DashboardProps {
 type View = 'assistant' | 'partners' | 'groups' | 'settings' | 'leaderboard' | 'resources' | 'report';
 
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
-  const [currentView, setCurrentView] = useState<View>('assistant');
+  const [currentView, setCurrentView] = useState<View>('report');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<Partial<UserProfile>>({});
@@ -106,7 +106,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'report':
         return <StudyProgressReport userId={user.uid} />;
       default:
-        return <AiAssistant user={user} />;
+        return <StudyProgressReport userId={user.uid} />;
     }
   };
   
@@ -122,7 +122,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'settings': return 'Settings';
       case 'leaderboard': return 'Study Leaderboard';
       case 'report': return 'Study Progress Report';
-      default: return 'Dashboard';
+      default: return 'Study Progress Report';
     }
   };
 
