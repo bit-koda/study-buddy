@@ -5,7 +5,6 @@ import { StudyTime, StudyStyle, SubjectStrength } from '../types';
 import Card from './common/Card';
 import StudyHistory from './StudyHistory';
 import Achievements from './Achievements';
-import TestNotifications from './TestNotifications';
 
 // Move these components to top-level so they don't get re-created on every
 // render of `Settings`. Re-creating nested component functions causes React
@@ -245,20 +244,8 @@ const Settings: React.FC<SettingsProps> = ({ user }) => {
       
       {/* Only show in development mode */}
       {process.env.NODE_ENV === 'development' && (
-        <>
+      
           <div className="border-t border-slate-200 my-10"></div>
-          <div className="mb-6">
-            <div className="flex items-center mb-6">
-              <div className="bg-purple-100 p-2 rounded-full mr-3">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900">Test Notifications</h2>
-            </div>
-            <TestNotifications userId={user.uid} />
-          </div>
-        </>
       )}
     </div>
   );

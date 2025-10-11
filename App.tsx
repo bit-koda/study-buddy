@@ -5,6 +5,7 @@ import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import FirebaseNotConfigured from './components/FirebaseNotConfigured';
 import FirebaseConnectivityError from './components/FirebaseConnectivityError';
+import FloatingGoalCard from './components/FloatingGoalCard';
 import { FirebaseUser } from './types';
 
 const App: React.FC = () => {
@@ -107,7 +108,12 @@ const App: React.FC = () => {
     return <Login />;
   }
 
-  return <Dashboard user={user} />;
+  return (
+    <>
+      <Dashboard user={user} />
+      <FloatingGoalCard userId={user.uid} />
+    </>
+  );
 };
 
 export default App;
