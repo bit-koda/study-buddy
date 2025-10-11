@@ -40,6 +40,12 @@ export interface UserProfile {
   lastStudyDate?: firebase.firestore.Timestamp;
   streak?: number;
   level?: number;
+  // Theme preferences
+  themePreferences?: {
+    mode: 'light' | 'dark' | 'auto';
+    colorScheme: 'default' | 'ocean' | 'forest' | 'sunset' | 'lavender' | 'monochrome';
+    seasonalTheme: 'none' | 'spring' | 'summer' | 'autumn' | 'winter' | 'holiday';
+  };
 }
 
 // UserPreferences can be a subset or the same as UserProfile for compatibility calculation

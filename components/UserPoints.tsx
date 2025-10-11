@@ -120,7 +120,10 @@ const UserPoints: React.FC<UserPointsProps> = ({ userId }) => {
     return streak;
   };
 
-  const progressToNextLevel = ((points.total - (Math.pow(level - 1, 2) * 50)) / (nextLevelPoints - (Math.pow(level - 1, 2) * 50))) * 100;
+  const currentLevelBase = Math.pow(level - 1, 2) * 50;
+  const pointsInCurrentLevel = points.total - currentLevelBase;
+  const pointsNeededForNextLevel = nextLevelPoints - currentLevelBase;
+  const progressToNextLevel = Math.min((pointsInCurrentLevel / pointsNeededForNextLevel) * 100, 100);
 
   if (loading) {
     return (
@@ -134,7 +137,7 @@ const UserPoints: React.FC<UserPointsProps> = ({ userId }) => {
   }
 
   return (
-    <Card className="p-6 bg-gradient-to-br from-purple-50 to-blue-50">
+    <Card className="p-6">
       <div className="flex justify-between items-start mb-6">
         <div>
           <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
@@ -164,16 +167,16 @@ const UserPoints: React.FC<UserPointsProps> = ({ userId }) => {
         <div>
           <div className="flex justify-between text-sm text-gray-600 mb-2">
             <span>Level {level}</span>
-            <span className="font-semibold">{Math.floor(progressToNextLevel)}% to Level {level + 1}</span>
+            <span className="font-semibold">{progressToNextLevel.toFixed(1)}% to Level {level + 1}</span>
           </div>
-          <div className="h-4 bg-gray-200 rounded-full overflow-hidden">
+          <div className="h-4 bg-gray-200 rounded-full overflow-hidden shadow-inner">
             <div
-              className="h-full bg-gradient-to-r from-purple-500 to-blue-500 transition-all duration-500"
-              style={{ width: `${Math.min(progressToNextLevel, 100)}%` }}
+              className="h-full bg-gradient-to-r from-purple-500 to-blue-500 transition-all duration-500 shadow-sm"
+              style={{ width: `${progressToNextLevel.toFixed(2)}%` }}
             />
           </div>
           <div className="text-xs text-gray-500 mt-1 text-right">
-            {nextLevelPoints - points.total} points to next level
+            {(nextLevelPoints - points.total).toLocaleString()} points to next level
           </div>
         </div>
       </div>

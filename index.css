@@ -3,4 +3,313 @@
 /* Custom styles */
 body {
   font-family: 'Inter', sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Seasonal Theme Effects */
+[data-seasonal-theme="spring"] {
+  --seasonal-accent: #FFC0CB;
+}
+
+[data-seasonal-theme="summer"] {
+  --seasonal-accent: #FFD700;
+}
+
+[data-seasonal-theme="autumn"] {
+  --seasonal-accent: #FF8C00;
+}
+
+[data-seasonal-theme="winter"] {
+  --seasonal-accent: #87CEEB;
+}
+
+[data-seasonal-theme="holiday"] {
+  --seasonal-accent: #DC143C;
+}
+
+/* Dark mode support */
+body.dark {
+  background-color: #1F2937;
+  color: #E5E7EB;
+}
+
+body.dark .bg-white {
+  background-color: #374151 !important;
+  color: #E5E7EB;
+}
+
+body.dark .text-white {
+  color: #E5E7EB !important;
+}
+
+body.dark .text-slate-800,
+body.dark .text-slate-900,
+body.dark .text-gray-800,
+body.dark .text-gray-900 {
+  color: #E5E7EB !important;
+}
+
+body.dark .text-slate-600,
+body.dark .text-gray-600 {
+  color: #D1D5DB !important;
+}
+
+body.dark .text-slate-500,
+body.dark .text-gray-500 {
+  color: #9CA3AF !important;
+}
+
+body.dark .bg-slate-100,
+body.dark .bg-gray-50,
+body.dark .bg-gray-100 {
+  background-color: #1F2937 !important;
+}
+
+body.dark .border-slate-200,
+body.dark .border-gray-200 {
+  border-color: #4B5563 !important;
+}
+
+body.dark .border-white {
+  border-color: #6B7280 !important;
+}
+
+body.dark input,
+body.dark textarea,
+body.dark select {
+  background-color: #374151 !important;
+  color: #E5E7EB !important;
+  border-color: #4B5563 !important;
+}
+
+/* Dark mode card backgrounds */
+body.dark .bg-gray-200 {
+  background-color: #4B5563 !important;
+}
+
+body.dark .bg-gradient-to-br {
+  opacity: 0.9;
+}
+
+/* Dark mode for gradient text */
+body.dark .bg-gradient-to-r {
+  filter: brightness(0.85);
+}
+
+/* Dark mode for lighter backgrounds */
+body.dark .bg-indigo-50,
+body.dark .bg-purple-50,
+body.dark .bg-blue-50,
+body.dark .bg-green-50,
+body.dark .bg-yellow-50,
+body.dark .bg-red-50,
+body.dark .bg-pink-50 {
+  background-color: #374151 !important;
+}
+
+/* Dark mode for card shadows - reduce intensity */
+body.dark .shadow-md,
+body.dark .shadow-lg,
+body.dark .shadow-xl {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Dark mode for borders */
+body.dark .border-slate-300,
+body.dark .border-gray-300 {
+  border-color: #6B7280 !important;
+}
+
+/* Dark mode for backdrop elements */
+body.dark .bg-white\/30,
+body.dark .bg-white\/95 {
+  background-color: rgba(55, 65, 81, 0.95) !important;
+}
+
+/* Dark mode for hover states */
+body.dark .hover\:bg-gray-50:hover,
+body.dark .hover\:bg-gray-100:hover {
+  background-color: #4B5563 !important;
+}
+
+body.dark .hover\:bg-gray-200:hover {
+  background-color: #6B7280 !important;
+}
+
+body.dark .hover\:bg-slate-200:hover {
+  background-color: #4B5563 !important;
+}
+
+body.dark .hover\:bg-slate-100:hover {
+  background-color: #374151 !important;
+}
+
+/* Dark mode for specific color backgrounds */
+body.dark .bg-blue-100,
+body.dark .bg-green-100,
+body.dark .bg-purple-100,
+body.dark .bg-orange-100,
+body.dark .bg-yellow-100,
+body.dark .bg-red-100 {
+  background-color: #4B5563 !important;
+}
+
+body.dark .bg-indigo-100 {
+  background-color: #4338CA !important;
+}
+
+body.dark .text-indigo-700 {
+  color: #A5B4FC !important;
+}
+
+body.dark .text-slate-600 {
+  color: #D1D5DB !important;
+}
+
+/* Dark mode for colored text - make them softer */
+body.dark .text-blue-600 {
+  color: #93C5FD !important; /* lighter blue */
+}
+
+body.dark .text-green-600 {
+  color: #86EFAC !important; /* lighter green */
+}
+
+body.dark .text-purple-600 {
+  color: #C4B5FD !important; /* lighter purple */
+}
+
+body.dark .text-orange-600 {
+  color: #FDBA74 !important; /* lighter orange */
+}
+
+body.dark .text-yellow-600 {
+  color: #FDE047 !important; /* lighter yellow */
+}
+
+body.dark .text-indigo-600 {
+  color: #A5B4FC !important; /* lighter indigo */
+}
+
+/* Dark mode for darker colored text */
+body.dark .text-blue-800,
+body.dark .text-blue-900 {
+  color: #BFDBFE !important;
+}
+
+body.dark .text-green-800 {
+  color: #BBF7D0 !important;
+}
+
+body.dark .text-red-600 {
+  color: #FCA5A5 !important;
+}
+
+/* Dark mode for gradient backgrounds in components */
+body.dark .from-indigo-50 {
+  --tw-gradient-from: #4B5563 !important;
+}
+
+body.dark .to-purple-50 {
+  --tw-gradient-to: #374151 !important;
+}
+
+body.dark .from-blue-400 {
+  --tw-gradient-from: #60A5FA !important;
+  filter: brightness(0.8);
+}
+
+body.dark .to-purple-500 {
+  --tw-gradient-to: #A78BFA !important;
+  filter: brightness(0.8);
+}
+
+/* Dark mode for table elements */
+body.dark table thead {
+  background-color: #374151 !important;
+}
+
+body.dark table tbody {
+  background-color: #1F2937 !important;
+}
+
+body.dark table th,
+body.dark table td {
+  border-color: #4B5563 !important;
+  color: #E5E7EB !important;
+}
+
+body.dark table .text-gray-500 {
+  color: #9CA3AF !important;
+}
+
+/* Dark mode for badge/pill components */
+body.dark .bg-green-100.text-green-800,
+body.dark .bg-orange-100.text-orange-800,
+body.dark .bg-blue-100.text-blue-600,
+body.dark .bg-gray-200.text-gray-700 {
+  background-color: #4B5563 !important;
+  color: #D1D5DB !important;
+}
+
+/* Dark mode for progress bars */
+body.dark .bg-gradient-to-r.from-purple-500,
+body.dark .bg-gradient-to-r.from-purple-600 {
+  filter: brightness(0.85);
+}
+
+/* Dark mode for card headers */
+body.dark .text-slate-800 {
+  color: #E5E7EB !important;
+}
+
+body.dark .text-slate-500 {
+  color: #9CA3AF !important;
+}
+
+body.dark .text-slate-700 {
+  color: #D1D5DB !important;
+}
+
+/* Dark mode for modal/dropdown backgrounds */
+body.dark .bg-indigo-50 {
+  background-color: #374151 !important;
+}
+
+/* Make text properly visible in dark mode */
+body.dark h1,
+body.dark h2,
+body.dark h3,
+body.dark h4,
+body.dark h5,
+body.dark h6 {
+  color: #E5E7EB !important;
+}
+
+body.dark p {
+  color: #D1D5DB !important;
+}
+
+body.dark .font-bold,
+body.dark .font-semibold {
+  color: #E5E7EB !important;
+}
+
+/* Specific fix for UserPoints and summary sections */
+body.dark .text-xs {
+  color: #9CA3AF !important;
+}
+
+body.dark .text-sm {
+  color: #D1D5DB !important;
+}
+
+body.dark .text-lg {
+  color: #E5E7EB !important;
+}
+
+body.dark .text-xl,
+body.dark .text-2xl,
+body.dark .text-3xl {
+  color: #E5E7EB !important;
 }

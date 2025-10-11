@@ -4,6 +4,7 @@ import firebase from 'firebase/compat/app';
 import Card from './common/Card';
 import QuickActions from './QuickActions';
 import UserPoints from './UserPoints';
+import HeatMapCalendar from './HeatMapCalendar';
 import { Bar, Line } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
 import { generateStudyInsights } from '../services/studyReportService';
@@ -1288,6 +1289,9 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId, onNav
           
           {/* User Points & Level */}
           <UserPoints userId={userId} />
+          
+          {/* Study Activity Heat Map */}
+          <HeatMapCalendar userId={userId} />
           
           {/* Summary Statistics */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 card-print">

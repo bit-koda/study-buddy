@@ -1,6 +1,6 @@
 import React, { ReactElement } from 'react';
 
-type View = 'assistant' | 'partners' | 'groups' | 'resources' | 'settings' | 'leaderboard' | 'report' | 'heatmap' | 'badges' | 'challenges' | 'offline' | 'showcase';
+type View = 'assistant' | 'partners' | 'groups' | 'resources' | 'settings' | 'leaderboard' | 'report' | 'badges' | 'challenges';
 
 interface SidebarProps {
   currentView: View;
@@ -74,12 +74,6 @@ const ReportIcon = ({className = ""}) => (
     </svg>
 );
 
-const HeatMapIcon = ({className = ""}) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-    </svg>
-);
-
 const BadgesIcon = ({className = ""}) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
@@ -92,22 +86,10 @@ const ChallengesIcon = ({className = ""}) => (
     </svg>
 );
 
-const OfflineIcon = ({className = ""}) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-    </svg>
-);
-
-const ShowcaseIcon = ({className = ""}) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-    </svg>
-);
-
 const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isOpen, setIsOpen }) => {
   return (
     <>
-      <div className={`fixed inset-0 backdrop-blur-sm bg-white/30 z-30 lg:hidden transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setIsOpen(false)}></div>
+      <div className={`fixed inset-0 backdrop-blur-sm z-30 lg:hidden transition-opacity ${isOpen ? 'opacity-50' : 'opacity-0 pointer-events-none'}`} onClick={() => setIsOpen(false)}></div>
       <aside className={`fixed lg:relative inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-40 transform ${isOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 ease-in-out`}>
         <div className="flex items-center justify-center h-16 border-b border-slate-200 flex-shrink-0 px-4">
             <GraduationCapIcon />
@@ -116,11 +98,8 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isOpen, 
               {/* Navigation Links */}
       <nav className="px-4 mt-6 space-y-1">
         <NavItem view="report" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<ReportIcon />} label="Progress Report" />
-        <NavItem view="heatmap" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<HeatMapIcon />} label="Study Activity" />
         <NavItem view="badges" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<BadgesIcon />} label="Badges" />
         <NavItem view="challenges" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<ChallengesIcon />} label="Challenges" />
-        <NavItem view="showcase" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<ShowcaseIcon />} label="Achievements" />
-        <NavItem view="offline" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<OfflineIcon />} label="Offline Mode" />
         <NavItem view="assistant" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<AssistantIcon />} label="AI Assistant" />
         <NavItem view="partners" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<PartnersIcon />} label="Partner Finder" />
         <NavItem view="groups" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<GroupsIcon />} label="Study Groups" />

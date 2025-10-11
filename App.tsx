@@ -19,6 +19,135 @@ const App: React.FC = () => {
     return <FirebaseNotConfigured />;
   }
 
+  // Load user's theme preferences
+  useEffect(() => {
+    if (user?.uid) {
+      loadUserTheme(user.uid);
+    }
+  }, [user?.uid]);
+
+  const loadUserTheme = async (userId: string) => {
+    try {
+      const docRef = db.collection('users').doc(userId);
+      const doc = await docRef.get();
+      
+      if (doc.exists) {
+        const data = doc.data();
+        const themePrefs = data?.themePreferences;
+        
+        if (themePrefs) {
+          applyGlobalTheme(
+            themePrefs.mode || 'light',
+            themePrefs.colorScheme || 'default',
+            themePrefs.seasonalTheme || 'none'
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Error loading user theme:', error);
+    }
+  };
+
+  const applyGlobalTheme = (
+    mode: 'light' | 'dark' | 'auto',
+    colorScheme: string,
+    seasonalTheme: string
+  ) => {
+    const root = document.documentElement;
+    const body = document.body;
+    
+    // Apply dark mode
+    if (mode === 'dark') {
+      body.classList.add('dark');
+      body.style.backgroundColor = '#1F2937';
+      body.style.color = '#F9FAFB';
+    } else if (mode === 'light') {
+      body.classList.remove('dark');
+      body.style.backgroundColor = '#F9FAFB';
+      body.style.color = '#111827';
+    } else {
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        body.classList.add('dark');
+        body.style.backgroundColor = '#1F2937';
+        body.style.color = '#F9FAFB';
+      } else {
+        body.classList.remove('dark');
+        body.style.backgroundColor = '#F9FAFB';
+        body.style.color = '#111827';
+      }
+    }
+
+    // Apply color scheme
+    const colorSchemes: Record<string, any> = {
+      default: { 
+        primary: '#4F46E5', 
+        primaryLight: '#6366F1',
+        secondary: '#7C3AED', 
+        accent: '#EC4899'
+      },
+      ocean: { 
+        primary: '#0EA5E9', 
+        primaryLight: '#38BDF8',
+        secondary: '#06B6D4', 
+        accent: '#14B8A6'
+      },
+      forest: { 
+        primary: '#059669', 
+        primaryLight: '#10B981',
+        secondary: '#10B981', 
+        accent: '#84CC16'
+      },
+      sunset: { 
+        primary: '#F97316', 
+        primaryLight: '#FB923C',
+        secondary: '#F59E0B', 
+        accent: '#EF4444'
+      },
+      lavender: { 
+        primary: '#8B5CF6', 
+        primaryLight: '#A78BFA',
+        secondary: '#A78BFA', 
+        accent: '#C084FC'
+      },
+      monochrome: { 
+        primary: '#64748B', 
+        primaryLight: '#94A3B8',
+        secondary: '#475569', 
+        accent: '#334155'
+      }
+    };
+
+    const colors = colorSchemes[colorScheme] || colorSchemes.default;
+    
+    const style = document.getElementById('dynamic-theme-styles');
+    if (style) {
+      style.remove();
+    }
+    
+    const newStyle = document.createElement('style');
+    newStyle.id = 'dynamic-theme-styles';
+    newStyle.innerHTML = `
+      .bg-indigo-600 { background-color: ${colors.primary} !important; }
+      .bg-indigo-100 { background-color: ${colors.primary}22 !important; }
+      .bg-indigo-50 { background-color: ${colors.primary}11 !important; }
+      .hover\\:bg-indigo-700:hover { background-color: ${colors.primaryLight} !important; }
+      .text-indigo-600 { color: ${colors.primary} !important; }
+      .text-indigo-700 { color: ${colors.primaryLight} !important; }
+      .border-indigo-600 { border-color: ${colors.primary} !important; }
+      .border-indigo-500 { border-color: ${colors.primary} !important; }
+      .ring-indigo-500 { --tw-ring-color: ${colors.primary} !important; }
+      .from-indigo-50 { --tw-gradient-from: ${colors.primary}11 !important; }
+      .to-purple-50 { --tw-gradient-to: ${colors.secondary}11 !important; }
+      .bg-purple-600 { background-color: ${colors.secondary} !important; }
+      .text-purple-600 { color: ${colors.secondary} !important; }
+      .from-blue-500 { --tw-gradient-from: ${colors.primary} !important; }
+      .to-purple-500 { --tw-gradient-to: ${colors.secondary} !important; }
+    `;
+    document.head.appendChild(newStyle);
+
+    root.setAttribute('data-seasonal-theme', seasonalTheme);
+  };
+
   const checkFirestore = useCallback(async () => {
     setIsCheckingConnection(true);
     setFirestoreError(null); // Reset error before retrying
