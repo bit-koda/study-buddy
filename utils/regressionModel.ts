@@ -124,37 +124,21 @@ export function predictStudyProgress(
   currentHours: number
 ): RegressionPrediction {
   
-  console.log('═══════════════════════════════════════════════════');
-  console.log('🤖 LINEAR REGRESSION MODEL EXECUTION');
-  console.log('═══════════════════════════════════════════════════');
-  console.log('📊 Input Data:');
-  console.log('   - Study Sessions:', sessions.length);
-  console.log('   - Target Hours:', goal.targetHours);
-  console.log('   - Current Hours:', currentHours);
-  console.log('   - Deadline:', goal.deadline.toDate().toLocaleDateString());
   
   // STEP 1: DATA PREPARATION
   // Group sessions by day and calculate cumulative hours
   const dailyData = prepareDailyData(sessions);
   
-  console.log('\n📈 Step 1: Data Preparation Complete');
-  console.log('   - Data Points:', dailyData.length);
   
   // STEP 2: HANDLE INSUFFICIENT DATA
   // Need at least 2 data points for regression
   if (dailyData.length < 2) {
-    console.log('\n⚠️  Insufficient data for regression (need ≥2 points)');
-    console.log('   Using simple linear projection...');
     return handleInsufficientData(goal, currentHours);
   }
   
   // STEP 3: CALCULATE REGRESSION COEFFICIENTS
   const { slope, intercept, rSquared } = calculateRegressionCoefficients(dailyData);
   
-  console.log('\n🧮 Step 2: Regression Coefficients Calculated');
-  console.log('   - Slope (m):', slope.toFixed(4), 'hours/day');
-  console.log('   - Intercept (b):', intercept.toFixed(4), 'hours');
-  console.log('   - R² (confidence):', (rSquared * 100).toFixed(2) + '%');
   
   // STEP 4: CALCULATE TIME METRICS
   const today = new Date();
@@ -170,19 +154,11 @@ export function predictStudyProgress(
   );
   const daysUntilDeadline = daysSinceStart + daysRemaining;
   
-  console.log('\n⏱️  Step 3: Time Metrics');
-  console.log('   - Days since start:', daysSinceStart);
-  console.log('   - Days remaining:', daysRemaining);
-  console.log('   - Total days to deadline:', daysUntilDeadline);
   
   // STEP 5: MAKE PREDICTION
   // Using the formula: y = mx + b
   const predictedHours = slope * daysUntilDeadline + intercept;
   
-  console.log('\n🎯 Step 4: Prediction Generated');
-  console.log('   - Formula: y = mx + b');
-  console.log('   - Calculation:', slope.toFixed(4), '×', daysUntilDeadline, '+', intercept.toFixed(4));
-  console.log('   - Predicted Hours:', predictedHours.toFixed(2));
   
   // STEP 6: CALCULATE TARGETS
   const hoursNeeded = Math.max(0, goal.targetHours - currentHours);
@@ -191,14 +167,7 @@ export function predictStudyProgress(
     : hoursNeeded;
   const onTrack = predictedHours >= goal.targetHours;
   
-  console.log('\n📊 Step 5: Target Analysis');
-  console.log('   - Hours needed:', hoursNeeded.toFixed(2));
-  console.log('   - Daily target:', dailyTarget.toFixed(2), 'hrs/day');
-  console.log('   - Status:', onTrack ? '✅ ON TRACK' : '⚠️  NEEDS MORE EFFORT');
   
-  console.log('\n═══════════════════════════════════════════════════');
-  console.log('✨ PREDICTION COMPLETE');
-  console.log('═══════════════════════════════════════════════════\n');
   
   return {
     predictedHours: Math.max(0, predictedHours),
@@ -362,10 +331,6 @@ function handleInsufficientData(
   const hoursNeeded = Math.max(0, goal.targetHours - currentHours);
   const dailyTarget = daysRemaining > 0 ? hoursNeeded / daysRemaining : hoursNeeded;
   
-  console.log('   - Days remaining:', daysRemaining);
-  console.log('   - Hours needed:', hoursNeeded.toFixed(2));
-  console.log('   - Daily target:', dailyTarget.toFixed(2), 'hrs/day');
-  console.log('   - Confidence: Low (insufficient data)');
   
   return {
     predictedHours: currentHours,

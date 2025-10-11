@@ -54,30 +54,43 @@ const FloatingGoalCard: React.FC<FloatingGoalCardProps> = ({ userId }) => {
     return () => unsubscribe();
   }, [userId]);
 
-  // Get current study hours
+  // Get current study hours from filtered sessions (matching StudyProgressReport)
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !currentGoal) return;
 
     const unsubscribe = db.collection('studySessions')
       .where('userId', '==', userId)
       .onSnapshot((snapshot) => {
-        const totalMinutes = snapshot.docs.reduce((sum, doc) => {
+        // Filter sessions AFTER the goal was created
+        const goalStartTime = currentGoal.createdAt.toMillis();
+        
+        const filteredDocs = snapshot.docs.filter(doc => {
+          const sessionData = doc.data();
+          return sessionData.timestamp && sessionData.timestamp.toMillis() >= goalStartTime;
+        });
+        
+        const totalMinutes = filteredDocs.reduce((sum, doc) => {
           return sum + (doc.data().duration || 0);
         }, 0);
         setCurrentHours(totalMinutes / 60);
       });
 
     return () => unsubscribe();
-  }, [userId]);
+  }, [userId, currentGoal]);
 
   if (!currentGoal || !isVisible) return null;
 
-  const startingHours = (currentGoal as any).startingHours || 0;
-  const hoursSinceGoal = currentHours - startingHours;
+  // Progress is based on hours since goal creation (not baseline)
+  const hoursSinceGoal = currentHours;
   const progressPercent = Math.min(100, (hoursSinceGoal / currentGoal.targetHours) * 100);
   const daysRemaining = Math.ceil(
     (currentGoal.deadline.toDate().getTime() - Date.now()) / (1000 * 60 * 60 * 24)
   );
+  
+  // Calculate remaining hours needed
+  const hoursRemaining = Math.max(0, currentGoal.targetHours - hoursSinceGoal);
+  // Calculate daily hours needed (avoid division by zero)
+  const dailyHoursNeeded = daysRemaining > 0 ? (hoursRemaining / daysRemaining) : hoursRemaining;
 
   if (isMinimized) {
     return (
@@ -173,8 +186,10 @@ const FloatingGoalCard: React.FC<FloatingGoalCardProps> = ({ userId }) => {
         {progressPercent < 100 && (
           <div className="mt-3 text-xs text-center text-gray-500 italic">
             "{daysRemaining > 0 
-              ? `${((currentGoal.targetHours - hoursSinceGoal) / daysRemaining).toFixed(1)} hrs/day to reach your goal`
-              : 'Final push! Finish today!'}"
+              ? `${dailyHoursNeeded.toFixed(1)} hrs/day to reach your goal`
+              : hoursRemaining > 0 
+                ? `Final push! ${hoursRemaining.toFixed(1)} hrs remaining!`
+                : 'Final push! Finish today!'}"
           </div>
         )}
       </div>

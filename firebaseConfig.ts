@@ -11,7 +11,6 @@ import 'firebase/compat/firestore';
 // with your actual Firebase project configuration.
 //
 // HOW TO GET YOUR CONFIG:
-// 1. Go to the Firebase Console: https://console.firebase.google.com/
 // 2. Create a new project (or select an existing one).
 // 3. In your project, go to Project Settings (click the gear icon ⚙️).
 // 4. In the "General" tab, scroll down to "Your apps".
@@ -73,7 +72,6 @@ if (!firebase.apps.length) {
 export const auth = firebase.auth();
 export const db = firebase.firestore();
 
-// Helper to enable verbose Firestore SDK logging in the browser console.
 // Call this during app startup when debugging permission / connection issues.
 export function enableFirebaseDebugLogging() {
   try {
@@ -90,11 +88,7 @@ export function enableFirebaseDebugLogging() {
       // @ts-ignore
       firebase.firestore.setLogLevel('debug');
       // Informative console message so it's obvious the flag was enabled.
-      // eslint-disable-next-line no-console
-      console.info('[firebaseConfig] Firestore debug logging enabled (setLogLevel: debug)');
     }
   } catch (e) {
-    // eslint-disable-next-line no-console
-    console.warn('[firebaseConfig] Could not enable Firestore debug logging', e);
   }
 }

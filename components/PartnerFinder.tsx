@@ -575,8 +575,8 @@ export default function PartnerFinder() {
 
       {/* Study Tracker Modal */}
       {showStudyTracker && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-20">
-          <div className="bg-white w-96 rounded-lg shadow-lg p-6">
+        <div className="fixed inset-0 flex items-center justify-center backdrop-blur-sm bg-white/30 z-20">
+          <div className="bg-white/95 backdrop-blur-md w-96 rounded-2xl shadow-2xl p-6 border border-white/50">
             <h3 className="text-xl font-bold mb-4">Log Study Session</h3>
             
             <div className="mb-4">
@@ -627,8 +627,8 @@ export default function PartnerFinder() {
 
       {/* 🎯 Auto-Detected Study Session Prompt */}
       {showStudyPrompt && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-30">
-          <div className="bg-white w-96 rounded-lg shadow-lg p-6">
+        <div className="fixed inset-0 flex items-center justify-center backdrop-blur-sm bg-white/30 z-30">
+          <div className="bg-white/95 backdrop-blur-md w-96 rounded-2xl shadow-2xl p-6 border border-white/50">
             <div className="text-center mb-4">
               <span className="text-4xl">📚</span>
               <h3 className="text-xl font-bold mt-2">Study Session Detected!</h3>
@@ -678,10 +678,10 @@ export default function PartnerFinder() {
         </div>
       )}
 
-      {/* � Profile Modal */}
+      {/* 📊 Profile Modal */}
       {showProfile && profileUser && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-20">
-          <div className="bg-white w-96 rounded-lg shadow-lg p-6">
+        <div className="fixed inset-0 flex items-center justify-center backdrop-blur-sm bg-white/30 z-20">
+          <div className="bg-white/95 backdrop-blur-md w-96 rounded-2xl shadow-2xl p-6 border border-white/50">
             <div className="flex justify-between items-start mb-4">
               <h3 className="text-xl font-bold">Study Profile</h3>
               <button onClick={closeProfile} className="text-gray-500 hover:text-gray-700">
@@ -763,7 +763,7 @@ export default function PartnerFinder() {
 
       {/* �💬 Chat Modal */}
       {showChat && selectedUser && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-20">
+        <div className="fixed inset-0 flex items-center justify-center backdrop-blur-sm bg-white/30 z-20">
           <div className="bg-white w-96 rounded-lg shadow-lg p-4">
             <h3 className="text-lg font-bold mb-2">
               Chat with {selectedUser.name}

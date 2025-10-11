@@ -286,8 +286,8 @@ const Resources: React.FC<ResourcesProps> = ({ user }) => {
 
       {/* Add Resource Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-white/30">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl p-6 w-full max-w-md shadow-2xl border border-white/50">
             <h3 className="text-xl font-bold mb-4">Add New Resource</h3>
             
             <div className="space-y-4">
@@ -726,8 +726,8 @@ const ResourceCard: React.FC<{ resource: Resource }> = ({ resource }) => {
 
       {/* Share Modal */}
       {showShareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white rounded-lg p-6 w-96 max-w-full">
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-white/30">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl p-6 w-96 max-w-full shadow-2xl border border-white/50">
             <h3 className="text-xl font-bold mb-4">Share Resource</h3>
             <p className="mb-4 text-slate-600">
               Enter the email of the study partner you want to share this resource with.
@@ -782,8 +782,8 @@ const ResourceCard: React.FC<{ resource: Resource }> = ({ resource }) => {
       
       {/* Password Modal */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white rounded-lg p-6 w-96 max-w-full">
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-white/30">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl p-6 w-96 max-w-full shadow-2xl border border-white/50">
             <h3 className="text-xl font-bold mb-4">Protected Resource</h3>
             <p className="mb-4 text-slate-600">
               This resource is password-protected. Please enter the password to access it.

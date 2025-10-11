@@ -17,7 +17,6 @@ export const createNotification = async ({
   actionType
 }: Partial<Notification>) => {
   if (!receiverId || !message) {
-    console.error('[notificationUtils] receiverId and message are required for notifications');
     return null;
   }
 
@@ -40,12 +39,9 @@ export const createNotification = async ({
   if (actionType) notification.actionType = actionType;
 
   try {
-    console.log('[notificationUtils] Creating notification:', { type, receiverId, message: message.substring(0, 50) });
     const docRef = await db.collection('notifications').add(notification);
-    console.log('[notificationUtils] Notification created successfully:', docRef.id);
     return { id: docRef.id, ...notification };
   } catch (error) {
-    console.error('[notificationUtils] Error creating notification:', error);
     return null;
   }
 };
@@ -61,7 +57,6 @@ export const getUnreadNotificationCount = async (userId: string) => {
     
     return snapshot.size;
   } catch (error) {
-    console.error('Error getting unread notification count:', error);
     return 0;
   }
 };
@@ -83,7 +78,6 @@ export const markAllNotificationsAsRead = async (userId: string) => {
     await batch.commit();
     return true;
   } catch (error) {
-    console.error('Error marking all notifications as read:', error);
     return false;
   }
 };

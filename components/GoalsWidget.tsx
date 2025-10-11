@@ -7,17 +7,14 @@ import Card from './common/Card';
 interface Goal {
   id: string;
   userId: string;
-  title: string;
-  description?: string;
-  targetValue: number;
-  currentValue: number;
-  unit: string;
-  category: string;
+  targetHours: number;
+  targetSessions: number;
   deadline: firebase.firestore.Timestamp;
-  status: string;
-  priority: string;
-  predictedHoursNeeded?: number;
-  recommendedDailyHours?: number;
+  createdAt: firebase.firestore.Timestamp;
+  completed: boolean;
+  startingHours?: number;
+  startingSessions?: number;
+  cancelled?: boolean;
 }
 
 interface GoalsWidgetProps {
@@ -28,37 +25,58 @@ interface GoalsWidgetProps {
 const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentHours, setCurrentHours] = useState(0);
+  const [currentSessions, setCurrentSessions] = useState(0);
 
   useEffect(() => {
     fetchActiveGoals();
+    
+    // Real-time listener for study sessions (filtered for last month like StudyProgressReport)
+    if (!user.uid) return;
+    
+    const unsubscribe = db.collection('studySessions')
+      .where('userId', '==', user.uid)
+      .onSnapshot((snapshot) => {
+        // Filter sessions from the last month
+        const now = new Date();
+        const oneMonthAgo = new Date();
+        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+        const startTimestamp = firebase.firestore.Timestamp.fromDate(oneMonthAgo);
+        
+        const filteredDocs = snapshot.docs.filter(doc => {
+          const sessionData = doc.data();
+          return sessionData.timestamp && sessionData.timestamp.toMillis() >= startTimestamp.toMillis();
+        });
+        
+        const totalMinutes = filteredDocs.reduce((sum, doc) => {
+          return sum + (doc.data().duration || 0);
+        }, 0);
+        setCurrentHours(totalMinutes / 60);
+        setCurrentSessions(filteredDocs.length);
+      });
+
+    return () => unsubscribe();
   }, [user]);
 
   const fetchActiveGoals = async () => {
     try {
-      const snapshot = await db.collection('goals')
+      // Use real-time listener like FloatingGoalCard
+      const unsubscribe = db.collection('studyGoals')
         .where('userId', '==', user.uid)
-        .where('status', '==', 'active')
+        .where('completed', '==', false)
         .orderBy('deadline', 'asc')
         .limit(3)
-        .get();
-      
-      let fetchedGoals = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      } as Goal));
-      
-      // Sort by priority in memory (high > medium > low)
-      const priorityOrder = { high: 3, medium: 2, low: 1 };
-      fetchedGoals = fetchedGoals.sort((a, b) => {
-        const priorityDiff = (priorityOrder[b.priority as keyof typeof priorityOrder] || 0) - 
-                            (priorityOrder[a.priority as keyof typeof priorityOrder] || 0);
-        if (priorityDiff !== 0) return priorityDiff;
-        // If same priority, sort by deadline
-        return a.deadline.toMillis() - b.deadline.toMillis();
-      });
-      
-      setGoals(fetchedGoals.slice(0, 3));
-      setLoading(false);
+        .onSnapshot((snapshot) => {
+          let fetchedGoals = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          } as Goal)).filter(goal => !goal.cancelled);
+          
+          setGoals(fetchedGoals.slice(0, 3));
+          setLoading(false);
+        });
+        
+      return unsubscribe;
     } catch (error) {
       console.error('Error fetching goals:', error);
       setLoading(false);
@@ -66,7 +84,15 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
   };
 
   const getProgressPercentage = (goal: Goal) => {
-    return Math.min(100, (goal.currentValue / goal.targetValue) * 100);
+    const startingHours = goal.startingHours || 0;
+    const hoursSinceGoal = currentHours - startingHours;
+    return Math.min(100, (hoursSinceGoal / goal.targetHours) * 100);
+  };
+
+  const getCurrentProgress = (goal: Goal) => {
+    const startingHours = goal.startingHours || 0;
+    const hoursSinceGoal = Math.max(0, currentHours - startingHours);
+    return hoursSinceGoal;
   };
 
   const getDaysRemaining = (deadline: firebase.firestore.Timestamp) => {
@@ -76,13 +102,21 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
     return daysLeft;
   };
 
-  const getCategoryEmoji = (category: string) => {
-    switch (category) {
-      case 'exam': return '📝';
-      case 'skill': return '�';
-      case 'study': return '📚';
-      default: return '🎯';
-    }
+  const getDailyHoursNeeded = (goal: Goal) => {
+    const startingHours = goal.startingHours || 0;
+    const hoursSinceGoal = currentHours - startingHours;
+    const hoursRemaining = Math.max(0, goal.targetHours - hoursSinceGoal);
+    const daysRemaining = getDaysRemaining(goal.deadline);
+    
+    return daysRemaining > 0 ? (hoursRemaining / daysRemaining) : hoursRemaining;
+  };
+
+  const getCategoryEmoji = (daysLeft: number, progress: number) => {
+    if (progress >= 100) return '🎉';
+    if (daysLeft < 0) return '⚠️';
+    if (daysLeft <= 3) return '⏰';
+    if (progress >= 75) return '�';
+    return '📚';
   };
 
   const getMotivationalMessage = (progress: number, daysLeft: number) => {
@@ -156,7 +190,9 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
       <div className="space-y-4">
         {goals.map(goal => {
           const progress = getProgressPercentage(goal);
+          const currentProgress = getCurrentProgress(goal);
           const daysLeft = getDaysRemaining(goal.deadline);
+          const dailyHoursNeeded = getDailyHoursNeeded(goal);
           const isUrgent = daysLeft <= 3 && daysLeft >= 0;
           const isOverdue = daysLeft < 0;
           const motivation = getMotivationalMessage(progress, daysLeft);
@@ -176,16 +212,14 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
               <div className="flex items-start justify-between mb-3">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-2xl">{getCategoryEmoji(goal.category)}</span>
+                    <span className="text-2xl">{getCategoryEmoji(daysLeft, progress)}</span>
                     <h4 className="font-bold text-gray-900 text-lg">
-                      {goal.title}
+                      Study Goal
                     </h4>
                   </div>
-                  {goal.description && (
-                    <p className="text-sm text-gray-600 line-clamp-2 ml-8">
-                      {goal.description}
-                    </p>
-                  )}
+                  <p className="text-sm text-gray-600 line-clamp-2 ml-8">
+                    Deadline: {goal.deadline.toDate().toLocaleDateString()}
+                  </p>
                 </div>
               </div>
 
@@ -195,7 +229,7 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
                   <div className="text-sm">
                     <span className="text-gray-500">Target: </span>
                     <span className="font-bold text-gray-900">
-                      {goal.currentValue} / {goal.targetValue} {goal.unit}
+                      {currentProgress.toFixed(1)} / {goal.targetHours} hrs
                     </span>
                   </div>
                   <div className="text-right">
@@ -234,9 +268,9 @@ const GoalsWidget: React.FC<GoalsWidgetProps> = ({ user, onViewAllClick }) => {
                     <span className="text-sm font-semibold text-gray-700">
                       {progress.toFixed(0)}% Complete
                     </span>
-                    {goal.recommendedDailyHours && progress < 100 && (
+                    {progress < 100 && dailyHoursNeeded > 0 && (
                       <span className="text-sm text-indigo-600 font-medium">
-                        📖 {goal.recommendedDailyHours.toFixed(1)}h/day needed
+                        📖 {dailyHoursNeeded.toFixed(1)}h/day needed
                       </span>
                     )}
                   </div>

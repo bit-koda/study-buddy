@@ -31,12 +31,10 @@ const StudyHistory: React.FC<StudyHistoryProps> = ({ userId }) => {
     // Fetch the study sessions
     const fetchSessions = async () => {
       try {
-        console.log('Fetching study sessions for user:', userId);
         const sessionsRef = db.collection('studySessions')
           .where('userId', '==', userId);
           
         const snapshot = await sessionsRef.get();
-        console.log('Found study sessions:', snapshot.size);
         
         const sessionsList = snapshot.docs.map(doc => ({
           id: doc.id,
@@ -59,7 +57,6 @@ const StudyHistory: React.FC<StudyHistoryProps> = ({ userId }) => {
         
         // Handle potentially empty session list gracefully
         if (sessionsList.length > 0) {
-          console.log('Processing study sessions for weekly stats');
           sessionsList.forEach(session => {
             const date = session.timestamp?.toDate?.();
             if (date) {
@@ -71,14 +68,11 @@ const StudyHistory: React.FC<StudyHistoryProps> = ({ userId }) => {
           });
         }
         
-        console.log('Weekly stats:', weekStats);
-        console.log('Total hours:', total);
         
         setWeeklyStats(weekStats);
         setTotalHours(total);
         setLoading(false);
       } catch (error) {
-        console.error("Error fetching study sessions:", error);
         setLoading(false);
       }
     };

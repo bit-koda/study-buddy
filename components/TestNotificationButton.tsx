@@ -18,9 +18,7 @@ const TestNotificationButton: React.FC<TestNotificationButtonProps> = ({ user })
         message: `Test notification sent at ${new Date().toLocaleTimeString()}`,
         receiverId: user.uid,
       });
-      console.log('✅ Test notification sent successfully');
     } catch (error) {
-      console.error('❌ Error sending test notification:', error);
     } finally {
       setSending(false);
     }

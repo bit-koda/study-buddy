@@ -47,18 +47,15 @@ const Header: React.FC<HeaderProps> = ({
   
   useEffect(() => {
     if (!user || !user.uid) {
-      console.log('[Header] No user, skipping notification listener');
       return;
     }
     
-    console.log('[Header] Setting up notification listener for user:', user.uid);
     
     const unsubscribe = db
       .collection("notifications")
       .where("receiverId", "==", user.uid)
       .onSnapshot(
         (snapshot) => {
-          console.log('[Header] Received', snapshot.docs.length, 'notifications');
           const list = snapshot.docs.map((doc) => {
             const data = doc.data();
             return {
@@ -88,26 +85,20 @@ const Header: React.FC<HeaderProps> = ({
           setNotifications(list);
           const unread = list.filter((n) => !n.read).length;
           setUnreadCount(unread);
-          console.log('[Header] Notifications updated:', list.length, 'total,', unread, 'unread');
         },
         (error) => {
-          console.error('[Header] Error in notification listener:', error);
         }
       );
       
     return () => {
-      console.log('[Header] Cleaning up notification listener');
       unsubscribe();
     };
   }, [user]);
   
   const markAsRead = async (id: string) => {
     try {
-      console.log('[Header] Marking notification as read:', id);
       await db.collection("notifications").doc(id).update({ read: true });
-      console.log('[Header] Notification marked as read successfully');
     } catch (error) {
-      console.error('[Header] Error marking notification as read:', error);
     }
   };
   
@@ -121,18 +112,14 @@ const Header: React.FC<HeaderProps> = ({
   };
   
   const handleNotificationClick = async (notification: Notification) => {
-    console.log('[Header] Notification clicked:', notification.type, notification.id);
     await markAsRead(notification.id);
     
     // Handle different notification types
     if (notification.type === 'message' && notification.senderId && onNotificationAction) {
-      console.log('[Header] Opening chat with user:', notification.senderId);
       onNotificationAction('chat', { userId: notification.senderId });
     } else if (notification.type === 'system' && notification.groupId && onNotificationAction) {
-      console.log('[Header] Opening group:', notification.groupId);
       onNotificationAction('group', { groupId: notification.groupId });
     } else if (notification.chatId && onNotificationAction) {
-      console.log('[Header] Opening chat:', notification.chatId);
       onNotificationAction('chat', { chatId: notification.chatId });
     }
     

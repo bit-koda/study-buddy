@@ -216,7 +216,7 @@ const ResourceProtection: React.FC<ResourceProtectionProps> = ({
   return (
     <>
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-white/30">
           <div className="bg-white rounded-lg p-6 w-96 max-w-full">
             <h3 className="text-xl font-bold mb-4">Protected Resource</h3>
             <p className="mb-4 text-slate-600">

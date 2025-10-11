@@ -11,7 +11,6 @@ export const createSampleStudySessions = async (userId: string) => {
       .get();
     
     if (!existingSessionsSnapshot.empty) {
-      console.log('User already has study sessions');
       return;
     }
     
@@ -64,8 +63,6 @@ export const createSampleStudySessions = async (userId: string) => {
       await batch.commit();
     }
     
-    console.log(`Created ${sessions.length} sample study sessions for user ${userId}`);
   } catch (error) {
-    console.error('Error creating sample data:', error);
   }
 };

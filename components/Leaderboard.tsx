@@ -38,7 +38,6 @@ const Leaderboard: React.FC = () => {
         setUsers(usersList);
         setLoading(false);
       } catch (error) {
-        console.error("Error fetching users for leaderboard:", error);
         setLoading(false);
       }
     };

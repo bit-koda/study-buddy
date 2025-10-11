@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebaseConfig';
 import firebase from 'firebase/compat/app';
 import Card from './common/Card';
+import QuickActions from './QuickActions';
+import UserPoints from './UserPoints';
 import { Bar, Line } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
 import { generateStudyInsights } from '../services/studyReportService';
@@ -65,6 +67,7 @@ Chart.register(...registerables);
 
 interface StudyProgressReportProps {
   userId: string;
+  onNavigate?: (view: string) => void;
 }
 
 interface StudySession {
@@ -100,7 +103,7 @@ interface StudyGoal {
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => {
+const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId, onNavigate }) => {
   const [studySessions, setStudySessions] = useState<StudySession[]>([]);
   const [metrics, setMetrics] = useState<StudyMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -894,7 +897,7 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
       
       {/* Goal Setting Modal */}
       {showGoalModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 print-hide">
+        <div className="fixed inset-0 backdrop-blur-sm bg-white/30 flex items-center justify-center z-50 print-hide">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <h2 className="text-2xl font-bold mb-4">Set Study Goal 🎯</h2>
             <div className="space-y-4">
@@ -1091,8 +1094,13 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
                         <span className="font-medium">Hours Progress</span>
                         <span>
                           {(() => {
-                            const startingHours = (currentGoal as any).startingHours || 0;
-                            const hoursSinceGoal = (metrics?.totalHours || 0) - startingHours;
+                            // Calculate hours from sessions AFTER goal creation
+                            const goalStartTime = currentGoal.createdAt.toMillis();
+                            const sessionsAfterGoal = studySessions.filter(session =>
+                              session.timestamp && session.timestamp.toMillis() >= goalStartTime
+                            );
+                            const totalMinutes = sessionsAfterGoal.reduce((sum, session) => sum + session.duration, 0);
+                            const hoursSinceGoal = totalMinutes / 60;
                             return `${hoursSinceGoal.toFixed(1)} / ${currentGoal.targetHours}`;
                           })()}
                         </span>
@@ -1102,8 +1110,12 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
                           className="bg-indigo-600 h-3 rounded-full transition-all duration-500"
                           style={{ 
                             width: `${(() => {
-                              const startingHours = (currentGoal as any).startingHours || 0;
-                              const hoursSinceGoal = (metrics?.totalHours || 0) - startingHours;
+                              const goalStartTime = currentGoal.createdAt.toMillis();
+                              const sessionsAfterGoal = studySessions.filter(session =>
+                                session.timestamp && session.timestamp.toMillis() >= goalStartTime
+                              );
+                              const totalMinutes = sessionsAfterGoal.reduce((sum, session) => sum + session.duration, 0);
+                              const hoursSinceGoal = totalMinutes / 60;
                               return Math.min(100, (hoursSinceGoal / currentGoal.targetHours) * 100);
                             })()}%` 
                           }}
@@ -1116,9 +1128,12 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
                         <span className="font-medium">Sessions Progress</span>
                         <span>
                           {(() => {
-                            const startingSessions = (currentGoal as any).startingSessions || 0;
-                            const sessionsSinceGoal = (metrics?.totalSessions || 0) - startingSessions;
-                            return `${sessionsSinceGoal} / ${currentGoal.targetSessions}`;
+                            // Calculate sessions AFTER goal creation
+                            const goalStartTime = currentGoal.createdAt.toMillis();
+                            const sessionsAfterGoal = studySessions.filter(session =>
+                              session.timestamp && session.timestamp.toMillis() >= goalStartTime
+                            );
+                            return `${sessionsAfterGoal.length} / ${currentGoal.targetSessions}`;
                           })()}
                         </span>
                       </div>
@@ -1127,9 +1142,11 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
                           className="bg-purple-600 h-3 rounded-full transition-all duration-500"
                           style={{ 
                             width: `${(() => {
-                              const startingSessions = (currentGoal as any).startingSessions || 0;
-                              const sessionsSinceGoal = (metrics?.totalSessions || 0) - startingSessions;
-                              return Math.min(100, (sessionsSinceGoal / currentGoal.targetSessions) * 100);
+                              const goalStartTime = currentGoal.createdAt.toMillis();
+                              const sessionsAfterGoal = studySessions.filter(session =>
+                                session.timestamp && session.timestamp.toMillis() >= goalStartTime
+                              );
+                              return Math.min(100, (sessionsAfterGoal.length / currentGoal.targetSessions) * 100);
                             })()}%` 
                           }}
                         ></div>
@@ -1269,6 +1286,9 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
             </Card>
           )}
           
+          {/* User Points & Level */}
+          <UserPoints userId={userId} />
+          
           {/* Summary Statistics */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 card-print">
             <h2 className="col-span-full text-xl font-bold text-slate-800 mb-4">Summary Statistics</h2>
@@ -1402,6 +1422,11 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
               </div>
             </div>
           </Card>
+
+          {/* Quick Actions */}
+          {onNavigate && (
+            <QuickActions onNavigate={onNavigate} />
+          )}
         </div>
       )}
     </div>

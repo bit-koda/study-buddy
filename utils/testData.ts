@@ -49,10 +49,8 @@ export const createTestStudySessions = async (userId: string) => {
       await db.collection('studySessions').add(session);
     }
     
-    console.log(`Created ${sessions.length} test study sessions for user ${userId}`);
     return true;
   } catch (error) {
-    console.error('Error creating test study sessions:', error);
     return false;
   }
 };

@@ -13,15 +13,20 @@ import Groups from './Groups';
 import GroupChat from './GroupChat'; // Import the new component
 import Leaderboard from './Leaderboard';
 import StudyProgressReport from './StudyProgressReport';
+import HeatMapCalendar from './HeatMapCalendar';
+import Badges from './Badges';
+import StudyChallenges from './StudyChallenges';
+import OfflineMode from './OfflineMode';
+import AchievementShowcase from './AchievementShowcase';
 
 interface DashboardProps {
   user: FirebaseUser;
 }
 
-type View = 'assistant' | 'partners' | 'groups' | 'settings' | 'leaderboard' | 'resources' | 'report';
+type View = 'assistant' | 'partners' | 'groups' | 'settings' | 'leaderboard' | 'resources' | 'report' | 'heatmap' | 'badges' | 'challenges' | 'offline' | 'showcase';
 
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
-  const [currentView, setCurrentView] = useState<View>('assistant');
+  const [currentView, setCurrentView] = useState<View>('report');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<Partial<UserProfile>>({});
@@ -142,7 +147,17 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'leaderboard':
         return <Leaderboard />;
       case 'report':
-        return <StudyProgressReport userId={user.uid} />;
+        return <StudyProgressReport userId={user.uid} onNavigate={(view) => setCurrentView(view as any)} />;
+      case 'heatmap':
+        return <HeatMapCalendar userId={user.uid} />;
+      case 'badges':
+        return <Badges userId={user.uid} />;
+      case 'challenges':
+        return <StudyChallenges userId={user.uid} userName={userProfile.name || user.email || 'User'} />;
+      case 'offline':
+        return <OfflineMode userId={user.uid} />;
+      case 'showcase':
+        return <AchievementShowcase userId={user.uid} />;
       default:
         return <AiAssistant user={user} />;
     }
@@ -160,6 +175,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'settings': return 'Settings';
       case 'leaderboard': return 'Study Leaderboard';
       case 'report': return 'Study Progress Report';
+      case 'heatmap': return 'Study Activity';
+      case 'badges': return 'Badges & Achievements';
+      case 'challenges': return 'Study Challenges';
+      case 'offline': return 'Offline Mode';
+      case 'showcase': return 'Achievement Showcase';
       default: return 'Dashboard';
     }
   };

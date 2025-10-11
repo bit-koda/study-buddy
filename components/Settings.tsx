@@ -5,6 +5,7 @@ import { StudyTime, StudyStyle, SubjectStrength } from '../types';
 import Card from './common/Card';
 import StudyHistory from './StudyHistory';
 import Achievements from './Achievements';
+import ThemeSettings from './ThemeSettings';
 
 // Move these components to top-level so they don't get re-created on every
 // render of `Settings`. Re-creating nested component functions causes React
@@ -76,8 +77,6 @@ const Settings: React.FC<SettingsProps> = ({ user }) => {
     // Use the `name` attribute as the key so it matches form semantics.
     const { name, value } = e.currentTarget as HTMLInputElement | HTMLTextAreaElement;
     if (process.env.NODE_ENV !== 'production') {
-      // eslint-disable-next-line no-console
-      console.debug('[Settings] input change', { name, value });
     }
     setProfile(prev => ({...prev, [name]: value}));
   };
@@ -85,8 +84,6 @@ const Settings: React.FC<SettingsProps> = ({ user }) => {
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.currentTarget as HTMLSelectElement;
     if (process.env.NODE_ENV !== 'production') {
-      // eslint-disable-next-line no-console
-      console.debug('[Settings] select change', { name, value });
     }
     setProfile(prev => ({...prev, [name]: value}));
   };
@@ -102,7 +99,6 @@ const Settings: React.FC<SettingsProps> = ({ user }) => {
       setNotification('Profile saved successfully!');
     } catch (error) {
       setNotification('Error saving profile. Please try again.');
-      console.error("Error saving document: ", error);
     } finally {
       setIsSaving(false);
       setTimeout(() => setNotification(''), 3000);
@@ -146,6 +142,8 @@ const Settings: React.FC<SettingsProps> = ({ user }) => {
             <SelectField label="Primary Subject Strength" id="subjectStrength" value={profile.subjectStrength} onChange={handleSelectChange} options={Object.values(SubjectStrength)} />
         </div>
       </Card>
+
+      <ThemeSettings userId={user.uid} />
 
       <Card>
         <div className="p-6">

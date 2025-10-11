@@ -42,11 +42,9 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
           .map(mdoc => ({ uid: mdoc.id, ...mdoc.data() } as UserProfile));
         setMembers(memberProfiles);
       } else {
-        console.error("Group not found!");
       }
       setLoading(false);
     }, (error) => {
-        console.error("Error fetching group details:", error);
         setLoading(false); // Ensure loading stops on error
     });
 
@@ -94,12 +92,10 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
             groupId: groupId,
           });
         }
-        console.log(`[GroupChat] Sent notifications to ${memberIds.length} members`);
       }
 
       setNewMessage('');
     } catch (error) {
-      console.error('[GroupChat] Error sending message:', error);
     }
   };
 

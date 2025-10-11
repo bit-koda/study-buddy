@@ -13,7 +13,6 @@ const TestNotifications: React.FC<TestNotificationsProps> = ({ userId }) => {
   
   const sendTestNotification = async () => {
     try {
-      console.log('[TestNotifications] Sending test notification...');
       const result = await createNotification({
         type: notificationType,
         title: notificationTitle,
@@ -25,14 +24,11 @@ const TestNotifications: React.FC<TestNotificationsProps> = ({ userId }) => {
       });
       
       if (result) {
-        console.log('[TestNotifications] Test notification sent successfully:', result.id);
         alert('✅ Test notification sent successfully!');
       } else {
-        console.error('[TestNotifications] Failed to send notification - no result returned');
         alert('❌ Failed to send notification');
       }
     } catch (error) {
-      console.error('[TestNotifications] Error sending test notification:', error);
       alert('❌ Error sending test notification: ' + (error as Error).message);
     }
   };
