@@ -351,19 +351,16 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
         console.log('[StudyProgressReport] Goal snapshot received, size:', snapshot.size);
         
         if (!snapshot.empty) {
-          // Get the most recent goal by sorting client-side and exclude cancelled goals
+          // Get the most recent goal by sorting client-side
           const goals = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
           })) as StudyGoal[];
           
-          // Filter out cancelled goals
+          // Filter out cancelled goals and sort by createdAt on client side
           const activeGoals = goals.filter(goal => !(goal as any).cancelled);
           
-          console.log('[StudyProgressReport] Active goals after filtering:', activeGoals.length);
-          
           if (activeGoals.length > 0) {
-            // Sort by createdAt on client side
             activeGoals.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
             
             const latestGoal = activeGoals[0];
@@ -371,7 +368,7 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
             console.log('[StudyProgressReport] Active goal set:', latestGoal.id, 'Target:', latestGoal.targetHours, 'hours');
           } else {
             setCurrentGoal(null);
-            console.log('[StudyProgressReport] No active goal found (all cancelled)');
+            console.log('[StudyProgressReport] All goals are cancelled');
           }
         } else {
           setCurrentGoal(null);
