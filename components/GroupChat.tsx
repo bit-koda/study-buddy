@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import firebase from 'firebase/compat/app';
 import { db } from '../firebaseConfig';
+import { createNotification } from '../utils/notificationUtils';
 import type { FirebaseUser, Group, GroupChatMessage, UserProfile } from '../types';
 import Card from './common/Card';
 
@@ -38,7 +39,7 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
         const memberDocs = await Promise.all(memberPromises);
         const memberProfiles = memberDocs
           .filter(doc => doc.exists)
-          .map(mdoc => mdoc.data() as UserProfile);
+          .map(mdoc => ({ uid: mdoc.id, ...mdoc.data() } as UserProfile));
         setMembers(memberProfiles);
       } else {
         console.error("Group not found!");
@@ -67,17 +68,39 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
     e.preventDefault();
     if (!newMessage.trim()) return;
 
-    // Fix: Use v8 syntax for collection, addDoc, and serverTimestamp
-    const messagesRef = db.collection('groups').doc(groupId).collection('messages');
-    await messagesRef.add({
-      groupId,
-      senderId: user.uid,
-      senderName: user.displayName || 'Anonymous',
-      senderAvatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/200/200`,
-      text: newMessage,
-      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-    });
-    setNewMessage('');
+    try {
+      // Fix: Use v8 syntax for collection, addDoc, and serverTimestamp
+      const messagesRef = db.collection('groups').doc(groupId).collection('messages');
+      await messagesRef.add({
+        groupId,
+        senderId: user.uid,
+        senderName: user.displayName || 'Anonymous',
+        senderAvatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/200/200`,
+        text: newMessage,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+
+      // Send notifications to all group members except sender
+      if (group && group.members) {
+        const memberIds = group.members.filter((memberId: string) => memberId !== user.uid);
+        
+        // Create notification for each group member
+        for (const memberId of memberIds) {
+          await createNotification({
+            receiverId: memberId,
+            type: 'message',
+            title: `New message in ${group.name}`,
+            message: `${user.displayName || 'Someone'}: ${newMessage.length > 50 ? newMessage.substring(0, 50) + '...' : newMessage}`,
+            groupId: groupId,
+          });
+        }
+        console.log(`[GroupChat] Sent notifications to ${memberIds.length} members`);
+      }
+
+      setNewMessage('');
+    } catch (error) {
+      console.error('[GroupChat] Error sending message:', error);
+    }
   };
 
   if (loading) {
@@ -106,8 +129,8 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
             <p className="text-sm text-slate-500">{group.subject}</p>
           </div>
           <div className="flex-1 p-6 space-y-4 overflow-y-auto">
-            {messages.map(msg => (
-              <div key={msg.id} className={`flex items-start gap-3 ${msg.senderId === user.uid ? 'justify-end' : ''}`}>
+            {messages.map((msg, index) => (
+              <div key={msg.id || `msg-${index}-${msg.senderId}`} className={`flex items-start gap-3 ${msg.senderId === user.uid ? 'justify-end' : ''}`}>
                  {msg.senderId !== user.uid && <img src={msg.senderAvatar} alt={msg.senderName} className="h-8 w-8 rounded-full object-cover" />}
                 <div>
                     {msg.senderId !== user.uid && <p className="text-xs text-slate-500 mb-0.5">{msg.senderName}</p>}
@@ -148,8 +171,8 @@ const GroupChat: React.FC<GroupChatProps> = ({ groupId, user, onBack }) => {
                 <h3 className="text-lg font-bold text-slate-900">Members ({members.length})</h3>
             </div>
             <div className="p-4 space-y-3">
-                {members.map(member => (
-                    <div key={member.uid} className="flex items-center gap-3">
+                {members.map((member, index) => (
+                    <div key={member.uid || `member-${index}`} className="flex items-center gap-3">
                         <img src={member.avatar} alt={member.name} className="h-8 w-8 rounded-full object-cover" />
                         <span className="text-sm font-medium text-slate-700">{member.name}</span>
                     </div>

@@ -72,3 +72,29 @@ if (!firebase.apps.length) {
 
 export const auth = firebase.auth();
 export const db = firebase.firestore();
+
+// Helper to enable verbose Firestore SDK logging in the browser console.
+// Call this during app startup when debugging permission / connection issues.
+export function enableFirebaseDebugLogging() {
+  try {
+    // firebase.firestore.setLogLevel is available on the compat layer and
+    // enables detailed network and internal logs useful for debugging.
+    // Valid levels: 'debug', 'error', 'silent'
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-ignore
+    if (typeof firebase.firestore.setLogLevel === 'function') {
+      // Set to 'debug' for maximum verbosity. Change to 'error' or 'silent'
+      // when you no longer need verbose logs.
+      // NOTE: This is safe to call multiple times.
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore
+      firebase.firestore.setLogLevel('debug');
+      // Informative console message so it's obvious the flag was enabled.
+      // eslint-disable-next-line no-console
+      console.info('[firebaseConfig] Firestore debug logging enabled (setLogLevel: debug)');
+    }
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.warn('[firebaseConfig] Could not enable Firestore debug logging', e);
+  }
+}

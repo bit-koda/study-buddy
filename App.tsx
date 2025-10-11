@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { auth, db, isFirebaseConfigured } from './firebaseConfig';
+import { auth, db, isFirebaseConfigured, enableFirebaseDebugLogging } from './firebaseConfig';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import FirebaseNotConfigured from './components/FirebaseNotConfigured';
@@ -53,10 +53,36 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // Enable verbose Firestore debug logging (only in development).
+    if ((import.meta as any).env?.MODE !== 'production') {
+      try {
+        enableFirebaseDebugLogging();
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn('[App] enableFirebaseDebugLogging failed', e);
+      }
+    }
     // Perform initial check on startup
     checkFirestore();
 
-    const unsubscribe = auth.onAuthStateChanged((currentUser) => {
+    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
+      // Debug: Log auth state changes and ID token to help diagnose permission issues.
+      try {
+        if (currentUser) {
+          const token = await currentUser.getIdToken();
+          // eslint-disable-next-line no-console
+          console.info('[App] auth.onAuthStateChanged: signed-in', { uid: currentUser.uid, email: currentUser.email });
+          // eslint-disable-next-line no-console
+          console.debug('[App] currentIdToken (truncated):', token?.slice(0, 80) + '...');
+        } else {
+          // eslint-disable-next-line no-console
+          console.info('[App] auth.onAuthStateChanged: signed-out');
+        }
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn('[App] Failed to read ID token on auth change', err);
+      }
+
       setUser(currentUser);
       setAuthLoading(false);
     });

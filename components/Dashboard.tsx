@@ -21,7 +21,7 @@ interface DashboardProps {
 type View = 'assistant' | 'partners' | 'groups' | 'settings' | 'leaderboard' | 'resources' | 'report';
 
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
-  const [currentView, setCurrentView] = useState<View>('report');
+  const [currentView, setCurrentView] = useState<View>('assistant');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<Partial<UserProfile>>({});
@@ -32,6 +32,24 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     
     const fetchUserProfile = async () => {
       try {
+        // Debug: Log auth state and token before fetching user profile.
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          try {
+            const token = await currentUser.getIdToken();
+            // eslint-disable-next-line no-console
+            console.info('[Dashboard] fetchUserProfile: authenticated', { uid: currentUser.uid, email: currentUser.email });
+            // eslint-disable-next-line no-console
+            console.debug('[Dashboard] currentIdToken (truncated):', token?.slice(0, 80) + '...');
+          } catch (e) {
+            // eslint-disable-next-line no-console
+            console.warn('[Dashboard] fetchUserProfile: failed to get ID token', e);
+          }
+        } else {
+          // eslint-disable-next-line no-console
+          console.warn('[Dashboard] fetchUserProfile: NO authenticated user (auth.currentUser is null)');
+        }
+
         const docRef = db.collection('users').doc(user.uid);
         const docSnap = await docRef.get();
         if (docSnap.exists) {
@@ -45,6 +63,26 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     fetchUserProfile();
     
     // Set up real-time listener for updates to user profile
+    // Debug: Log auth state and token before attaching listener.
+    (async () => {
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          // eslint-disable-next-line no-console
+          console.info('[Dashboard] onSnapshot (profile): attaching listener as authenticated user', { uid: currentUser.uid });
+          // eslint-disable-next-line no-console
+          console.debug('[Dashboard] currentIdToken (truncated):', token?.slice(0, 80) + '...');
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.warn('[Dashboard] onSnapshot (profile): failed to get ID token', e);
+        }
+      } else {
+        // eslint-disable-next-line no-console
+        console.warn('[Dashboard] onSnapshot (profile): NO authenticated user (auth.currentUser is null)');
+      }
+    })();
+
     const unsubscribe = db.collection('users').doc(user.uid)
       .onSnapshot((doc) => {
         if (doc.exists) {
@@ -106,7 +144,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'report':
         return <StudyProgressReport userId={user.uid} />;
       default:
-        return <StudyProgressReport userId={user.uid} />;
+        return <AiAssistant user={user} />;
     }
   };
   
@@ -122,7 +160,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       case 'settings': return 'Settings';
       case 'leaderboard': return 'Study Leaderboard';
       case 'report': return 'Study Progress Report';
-      default: return 'Study Progress Report';
+      default: return 'Dashboard';
     }
   };
 

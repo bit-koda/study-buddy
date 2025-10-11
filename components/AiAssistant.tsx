@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import firebase from 'firebase/compat/app';
 import type { Chat } from '@google/genai';
 import type { ChatMessage, FirebaseUser } from '../types';
-import { db } from '../firebaseConfig';
+import { auth, db } from '../firebaseConfig';
 import { getChat, streamChatResponse } from '../services/geminiService';
 import Card from './common/Card';
 
@@ -28,6 +28,27 @@ const AiAssistant: React.FC<AiAssistantProps> = ({ user }) => {
 
     chatRef.current = null; // Reset chat session when user changes
     setIsLoadingHistory(true);
+
+    // Debug: Log auth state and token before setting up chat history listener.
+    (async () => {
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          // eslint-disable-next-line no-console
+          console.info('[AiAssistant] onSnapshot (messages): attaching listener as authenticated user', { uid: currentUser.uid });
+          // eslint-disable-next-line no-console
+          console.debug('[AiAssistant] currentIdToken (truncated):', token?.slice(0, 80) + '...');
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.warn('[AiAssistant] onSnapshot (messages): failed to get ID token', e);
+        }
+      } else {
+        // eslint-disable-next-line no-console
+        console.warn('[AiAssistant] onSnapshot (messages): NO authenticated user (auth.currentUser is null)');
+      }
+    })();
+
     // Fix: Use v8 syntax for collection, query, and onSnapshot
     const messagesCol = db.collection('users').doc(user.uid).collection('messages');
     const q = messagesCol.orderBy('timestamp');

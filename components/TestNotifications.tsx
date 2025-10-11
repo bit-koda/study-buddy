@@ -13,21 +13,27 @@ const TestNotifications: React.FC<TestNotificationsProps> = ({ userId }) => {
   
   const sendTestNotification = async () => {
     try {
-      await createNotification({
+      console.log('[TestNotifications] Sending test notification...');
+      const result = await createNotification({
         type: notificationType,
         title: notificationTitle,
         message: notificationMessage,
         receiverId: userId,
         senderId: userId, // for test purposes
         senderName: 'Test User',
-        senderAvatar: `https://ui-avatars.com/api/?name=Test+User`,
-        timestamp: firebase.firestore.Timestamp.now()
+        senderAvatar: `https://ui-avatars.com/api/?name=Test+User`
       });
       
-      alert('Test notification sent successfully!');
+      if (result) {
+        console.log('[TestNotifications] Test notification sent successfully:', result.id);
+        alert('✅ Test notification sent successfully!');
+      } else {
+        console.error('[TestNotifications] Failed to send notification - no result returned');
+        alert('❌ Failed to send notification');
+      }
     } catch (error) {
-      console.error('Error sending test notification:', error);
-      alert('Error sending test notification');
+      console.error('[TestNotifications] Error sending test notification:', error);
+      alert('❌ Error sending test notification: ' + (error as Error).message);
     }
   };
 

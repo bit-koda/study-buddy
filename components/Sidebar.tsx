@@ -85,7 +85,6 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isOpen, 
         </div>
               {/* Navigation Links */}
       <nav className="px-4 mt-6 space-y-1">
-        <NavItem view="report" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<ReportIcon />} label="Progress Report" />
         <NavItem view="assistant" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<AssistantIcon />} label="AI Assistant" />
         <NavItem view="partners" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<PartnersIcon />} label="Partner Finder" />
         <NavItem view="groups" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<GroupsIcon />} label="Study Groups" />
@@ -94,6 +93,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isOpen, 
             <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
           </svg>
         } label="Resources" />
+        <NavItem view="report" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<ReportIcon />} label="Progress Report" />
         <NavItem view="leaderboard" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<LeaderboardIcon />} label="Leaderboard" />
         <NavItem view="settings" currentView={currentView} setCurrentView={setCurrentView} setIsOpen={setIsOpen} icon={<SettingsIcon />} label="Settings" />
       </nav>

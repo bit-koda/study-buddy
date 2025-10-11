@@ -17,30 +17,35 @@ export const createNotification = async ({
   actionType
 }: Partial<Notification>) => {
   if (!receiverId || !message) {
-    console.error('receiverId and message are required for notifications');
+    console.error('[notificationUtils] receiverId and message are required for notifications');
     return null;
   }
 
-  const notification = {
+  // Clean up notification data - remove undefined fields
+  const notification: any = {
     type,
-    title,
     message,
     receiverId,
-    senderId,
-    senderName,
-    senderAvatar,
     timestamp: firebase.firestore.Timestamp.now(),
-    read: false,
-    chatId,
-    groupId,
-    actionType
+    read: false
   };
 
+  // Only add optional fields if they have values
+  if (title) notification.title = title;
+  if (senderId) notification.senderId = senderId;
+  if (senderName) notification.senderName = senderName;
+  if (senderAvatar) notification.senderAvatar = senderAvatar;
+  if (chatId) notification.chatId = chatId;
+  if (groupId) notification.groupId = groupId;
+  if (actionType) notification.actionType = actionType;
+
   try {
+    console.log('[notificationUtils] Creating notification:', { type, receiverId, message: message.substring(0, 50) });
     const docRef = await db.collection('notifications').add(notification);
+    console.log('[notificationUtils] Notification created successfully:', docRef.id);
     return { id: docRef.id, ...notification };
   } catch (error) {
-    console.error('Error creating notification:', error);
+    console.error('[notificationUtils] Error creating notification:', error);
     return null;
   }
 };

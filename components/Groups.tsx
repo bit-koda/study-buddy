@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import firebase from 'firebase/compat/app';
 import { db } from '../firebaseConfig';
+import { createNotification } from '../utils/notificationUtils';
 import type { FirebaseUser, Group } from '../types';
 import Card from './common/Card';
 import CreateGroupModal from './CreateGroupModal';
@@ -37,11 +38,37 @@ const Groups: React.FC<GroupsProps> = ({ user, onGroupSelect }) => {
   }, []);
 
   const handleJoinGroup = async (groupId: string) => {
-    // Fix: Use v8 syntax for doc, updateDoc, and arrayUnion
-    const groupRef = db.collection('groups').doc(groupId);
-    await groupRef.update({
-      members: firebase.firestore.FieldValue.arrayUnion(user.uid),
-    });
+    try {
+      // Fix: Use v8 syntax for doc, updateDoc, and arrayUnion
+      const groupRef = db.collection('groups').doc(groupId);
+      
+      // First, get the group data to access current members
+      const groupDoc = await groupRef.get();
+      const groupData = groupDoc.data() as Group;
+      
+      // Update the group with the new member
+      await groupRef.update({
+        members: firebase.firestore.FieldValue.arrayUnion(user.uid),
+      });
+
+      // Send notifications to all existing members about the new joiner
+      if (groupData && groupData.members) {
+        const existingMembers = groupData.members.filter((memberId: string) => memberId !== user.uid);
+        
+        for (const memberId of existingMembers) {
+          await createNotification({
+            receiverId: memberId,
+            type: 'system',
+            title: `New member joined ${groupData.name}`,
+            message: `${user.displayName || 'Someone'} has joined the group`,
+            groupId: groupId,
+          });
+        }
+        console.log(`[Groups] Sent join notifications to ${existingMembers.length} members`);
+      }
+    } catch (error) {
+      console.error('[Groups] Error joining group:', error);
+    }
   };
 
   const handleLeaveGroup = async (groupId: string) => {

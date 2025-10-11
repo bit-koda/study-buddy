@@ -2,10 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebaseConfig';
 import firebase from 'firebase/compat/app';
 import Card from './common/Card';
-import { Bar } from 'react-chartjs-2';
+import { Bar, Line } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
 import { generateStudyInsights } from '../services/studyReportService';
 import { createTestStudySessions } from '../utils/testData';
+import { createNotification } from '../utils/notificationUtils';
+import { predictStudyProgress, formatPrediction } from '../utils/regressionModel';
+import type { RegressionPrediction } from '../utils/regressionModel';
 
 // Add print stylesheet
 const printStyles = `
@@ -84,6 +87,16 @@ interface StudyMetrics {
   achievements: Array<{name: string, earned: boolean, progress: number}>;
 }
 
+interface StudyGoal {
+  id?: string;
+  userId: string;
+  targetHours: number;
+  targetSessions: number;
+  deadline: firebase.firestore.Timestamp;
+  createdAt: firebase.firestore.Timestamp;
+  completed: boolean;
+}
+
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -95,6 +108,16 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
   const [aiInsights, setAIInsights] = useState<string>('');
   const [reportPeriod, setReportPeriod] = useState<'week' | 'month' | 'year'>('month');
   const [creatingTestData, setCreatingTestData] = useState(false);
+  
+  // Goal setting states
+  const [showGoalModal, setShowGoalModal] = useState(false);
+  const [currentGoal, setCurrentGoal] = useState<StudyGoal | null>(null);
+  const [goalHistory, setGoalHistory] = useState<StudyGoal[]>([]);
+  const [targetHours, setTargetHours] = useState(20);
+  const [targetSessions, setTargetSessions] = useState(10);
+  const [deadlineDays, setDeadlineDays] = useState(30);
+  const [prediction, setPrediction] = useState<RegressionPrediction | null>(null);
+  const [predictionHistory, setPredictionHistory] = useState<Array<{date: string, predicted: number, actual: number}>>([]);
 
   useEffect(() => {
     const fetchStudySessions = async () => {
@@ -313,7 +336,396 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
     }
   };
   
+  // Note: Regression model moved to ../utils/regressionModel.ts for better organization
+  
+  // Real-time listener for current goal
+  useEffect(() => {
+    if (!userId) return;
+    
+    console.log('[StudyProgressReport] Setting up real-time goal listener for userId:', userId);
+    
+    const unsubscribe = db.collection('studyGoals')
+      .where('userId', '==', userId)
+      .where('completed', '==', false)
+      .onSnapshot((snapshot) => {
+        console.log('[StudyProgressReport] Goal snapshot received, size:', snapshot.size);
+        
+        if (!snapshot.empty) {
+          // Get the most recent goal by sorting client-side and exclude cancelled goals
+          const goals = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          })) as StudyGoal[];
+          
+          // Filter out cancelled goals
+          const activeGoals = goals.filter(goal => !(goal as any).cancelled);
+          
+          console.log('[StudyProgressReport] Active goals after filtering:', activeGoals.length);
+          
+          if (activeGoals.length > 0) {
+            // Sort by createdAt on client side
+            activeGoals.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+            
+            const latestGoal = activeGoals[0];
+            setCurrentGoal(latestGoal);
+            console.log('[StudyProgressReport] Active goal set:', latestGoal.id, 'Target:', latestGoal.targetHours, 'hours');
+          } else {
+            setCurrentGoal(null);
+            console.log('[StudyProgressReport] No active goal found (all cancelled)');
+          }
+        } else {
+          setCurrentGoal(null);
+          console.log('[StudyProgressReport] No active goal found');
+        }
+      }, (error) => {
+        console.error('[StudyProgressReport] Error listening to goals:', error);
+        console.error('[StudyProgressReport] Error details:', error.message, error.code);
+      });
+    
+    return () => {
+      console.log('[StudyProgressReport] Unsubscribing from goal listener');
+      unsubscribe();
+    };
+  }, [userId]);
+  
+  // Fetch goal history
+  useEffect(() => {
+    if (!userId) return;
+    
+    console.log('[StudyProgressReport] Setting up goal history listener');
+    
+    const unsubscribe = db.collection('studyGoals')
+      .where('userId', '==', userId)
+      .onSnapshot((snapshot) => {
+        console.log('[StudyProgressReport] Goal history snapshot, size:', snapshot.size);
+        
+        // Filter to only show inactive goals (completed or cancelled)
+        const allGoals = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        } as StudyGoal));
+        
+        const inactiveGoals = allGoals.filter(goal => {
+          return goal.completed || (goal as any).cancelled;
+        });
+        
+        // Sort by completion/cancellation date on client side and take last 5
+        inactiveGoals.sort((a, b) => {
+          const aTime = (a as any).completedAt?.toMillis() || 
+                        (a as any).cancelledAt?.toMillis() || 
+                        a.createdAt.toMillis();
+          const bTime = (b as any).completedAt?.toMillis() || 
+                        (b as any).cancelledAt?.toMillis() || 
+                        b.createdAt.toMillis();
+          return bTime - aTime;
+        });
+        
+        const recentHistory = inactiveGoals.slice(0, 5);
+        setGoalHistory(recentHistory);
+        console.log('[StudyProgressReport] Goal history updated:', recentHistory.length, 'inactive goals');
+      }, (error) => {
+        console.error('[StudyProgressReport] Error listening to goal history:', error);
+      });
+    
+    return () => {
+      console.log('[StudyProgressReport] Unsubscribing from goal history listener');
+      unsubscribe();
+    };
+  }, [userId]);
+  
+  // Calculate prediction and track history
+  useEffect(() => {
+    if (currentGoal && metrics && studySessions.length > 0) {
+      // Filter sessions to only include those after goal was created
+      const goalStartTime = currentGoal.createdAt.toMillis();
+      const sessionsAfterGoalStart = studySessions.filter(session => 
+        session.timestamp.toMillis() >= goalStartTime
+      );
+      
+      // Calculate hours since goal started (relative to baseline)
+      const startingHours = (currentGoal as any).startingHours || 0;
+      const currentHoursSinceGoal = metrics.totalHours - startingHours;
+      
+      console.log('[StudyProgressReport] Goal prediction calculation:');
+      console.log('  - Starting hours (baseline):', startingHours);
+      console.log('  - Current total hours:', metrics.totalHours);
+      console.log('  - Hours since goal started:', currentHoursSinceGoal);
+      console.log('  - Sessions after goal start:', sessionsAfterGoalStart.length);
+      
+      const pred = predictStudyProgress(sessionsAfterGoalStart, currentGoal, currentHoursSinceGoal);
+      setPrediction(pred);
+      
+      // Save prediction to history for tracking (use hours since goal start)
+      const today = new Date().toLocaleDateString();
+      setPredictionHistory(prev => {
+        const filtered = prev.filter(p => p.date !== today);
+        return [...filtered, {
+          date: today,
+          predicted: pred.predictedHours,
+          actual: currentHoursSinceGoal
+        }].slice(-7); // Keep last 7 days
+      });
+      
+      // Save daily progress snapshot to Firestore
+      if (currentGoal.id) {
+        const updateData: any = {
+          lastPrediction: {
+            date: firebase.firestore.Timestamp.now(),
+            predictedHours: pred.predictedHours,
+            currentHours: currentHoursSinceGoal, // Hours since goal started
+            currentSessions: metrics.totalSessions,
+            confidence: pred.confidence,
+            onTrack: pred.onTrack,
+            dailyTarget: pred.dailyTarget
+          }
+        };
+        
+        // Add daily snapshot if not already added today
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        
+        db.collection('studyGoals').doc(currentGoal.id).get().then(doc => {
+          const data = doc.data();
+          const snapshots = data?.progressSnapshots || [];
+          const lastSnapshot = snapshots[snapshots.length - 1];
+          const lastSnapshotDate = lastSnapshot?.date?.toDate();
+          
+          const hoursSinceGoalStart = currentHoursSinceGoal;
+          
+          // Only add snapshot if last one is from a different day
+          if (!lastSnapshotDate || lastSnapshotDate < todayStart) {
+            updateData.progressSnapshots = firebase.firestore.FieldValue.arrayUnion({
+              date: firebase.firestore.Timestamp.now(),
+              hours: hoursSinceGoalStart, // Hours relative to baseline
+              sessions: metrics.totalSessions,
+              predicted: pred.predictedHours,
+              onTrack: pred.onTrack
+            });
+          }
+          
+          return db.collection('studyGoals').doc(currentGoal.id).update(updateData);
+        }).catch(err => console.error('Error saving progress:', err));
+      }
+      
+      // Check if goal is completed (using hours and sessions since goal started)
+      const startingSessions = (currentGoal as any).startingSessions || 0;
+      const sessionsSinceGoalStart = metrics.totalSessions - startingSessions;
+      
+      console.log('[StudyProgressReport] Goal progress check:');
+      console.log('  - Hours progress:', currentHoursSinceGoal, '/', currentGoal.targetHours);
+      console.log('  - Sessions progress:', sessionsSinceGoalStart, '/', currentGoal.targetSessions);
+      
+      if (currentHoursSinceGoal >= currentGoal.targetHours && sessionsSinceGoalStart >= currentGoal.targetSessions) {
+        console.log('  - ✅ Goal completed! Marking as complete...');
+        handleCompleteGoal();
+      }
+    }
+  }, [currentGoal, metrics, studySessions]);
+  
+  // Create a new goal
+  const handleCreateGoal = async () => {
+    try {
+      const deadline = new Date();
+      deadline.setDate(deadline.getDate() + deadlineDays);
+      
+      const baselineHours = metrics?.totalHours || 0;
+      const baselineSessions = metrics?.totalSessions || 0;
+      
+      console.log('[StudyProgressReport] Creating new goal with baseline:');
+      console.log('  - Target hours:', targetHours);
+      console.log('  - Baseline hours:', baselineHours);
+      console.log('  - This means you need', targetHours, 'NEW hours from this point');
+      
+      const newGoal: any = {
+        userId,
+        targetHours, // This is the TARGET of new hours to study
+        targetSessions,
+        deadline: firebase.firestore.Timestamp.fromDate(deadline),
+        createdAt: firebase.firestore.Timestamp.now(),
+        completed: false,
+        startingHours: baselineHours, // Your current progress as baseline
+        startingSessions: baselineSessions,
+        progressSnapshots: [{
+          date: firebase.firestore.Timestamp.now(),
+          hours: 0, // Starting at 0 relative to baseline
+          sessions: 0
+        }]
+      };
+      
+      const docRef = await db.collection('studyGoals').add(newGoal);
+      console.log('[StudyProgressReport] Goal created:', docRef.id);
+      setShowGoalModal(false);
+      
+      // Create notification
+      await createNotification({
+        receiverId: userId,
+        type: 'system',
+        title: 'New Study Goal Set! 🎯',
+        message: `Target: ${targetHours} hours in ${deadlineDays} days. Let's do this!`
+      });
+    } catch (error) {
+      console.error('Error creating goal:', error);
+      alert('Failed to create goal. Please try again.');
+    }
+  };
+  
+  // Mark goal as completed
+  const handleCompleteGoal = async () => {
+    if (!currentGoal || !currentGoal.id || !metrics) return;
+    
+    try {
+      const startingHours = (currentGoal as any).startingHours || 0;
+      const startingSessions = (currentGoal as any).startingSessions || 0;
+      const hoursSinceGoalStart = metrics.totalHours - startingHours;
+      const sessionsSinceGoalStart = metrics.totalSessions - startingSessions;
+      
+      const completionData = {
+        completed: true,
+        completedAt: firebase.firestore.Timestamp.now(),
+        finalHours: hoursSinceGoalStart, // Hours achieved relative to baseline
+        finalSessions: sessionsSinceGoalStart, // Sessions relative to baseline
+        daysToComplete: Math.ceil(
+          (Date.now() - currentGoal.createdAt.toMillis()) / (1000 * 60 * 60 * 24)
+        ),
+        exceededBy: {
+          hours: hoursSinceGoalStart - currentGoal.targetHours,
+          sessions: sessionsSinceGoalStart - currentGoal.targetSessions
+        }
+      };
+      
+      await db.collection('studyGoals').doc(currentGoal.id).update(completionData);
+      console.log('[StudyProgressReport] Goal completed:', completionData);
+      
+      // Create achievement notification
+      await createNotification({
+        receiverId: userId,
+        type: 'achievement',
+        title: '🎉 Goal Achieved!',
+        message: `Congratulations! You reached your target of ${currentGoal.targetHours} study hours in ${completionData.daysToComplete} days!`
+      });
+      
+      setPrediction(null);
+      setPredictionHistory([]);
+    } catch (error) {
+      console.error('Error completing goal:', error);
+    }
+  };
+  
+  // Cancel/Delete current goal
+  const handleCancelGoal = async () => {
+    if (!currentGoal || !currentGoal.id) return;
+    
+    if (!confirm('Are you sure you want to cancel this goal? It will be moved to history.')) {
+      return;
+    }
+    
+    try {
+      // Mark as cancelled instead of deleting
+      const startingHours = (currentGoal as any).startingHours || 0;
+      const startingSessions = (currentGoal as any).startingSessions || 0;
+      const hoursSinceGoal = (metrics?.totalHours || 0) - startingHours;
+      const sessionsSinceGoal = (metrics?.totalSessions || 0) - startingSessions;
+      
+      await db.collection('studyGoals').doc(currentGoal.id).update({
+        cancelled: true,
+        cancelledAt: firebase.firestore.Timestamp.now(),
+        completed: false, // Not completed, but cancelled
+        finalHours: hoursSinceGoal,
+        finalSessions: sessionsSinceGoal,
+        daysActive: Math.ceil(
+          (Date.now() - currentGoal.createdAt.toMillis()) / (1000 * 60 * 60 * 24)
+        )
+      });
+      
+      console.log('[StudyProgressReport] Goal cancelled and moved to history');
+      setPrediction(null);
+      setPredictionHistory([]);
+      
+      await createNotification({
+        receiverId: userId,
+        type: 'system',
+        title: 'Goal Cancelled',
+        message: 'Your study goal has been cancelled. You can set a new one anytime!'
+      });
+    } catch (error) {
+      console.error('Error cancelling goal:', error);
+      alert('Failed to cancel goal. Please try again.');
+    }
+  };
+  
   // Removed PDF generation function as we only need print functionality
+  
+  // Render prediction trend chart
+  const renderPredictionChart = () => {
+    if (!currentGoal || !prediction || predictionHistory.length === 0) return null;
+    
+    const data = {
+      labels: predictionHistory.map(p => p.date),
+      datasets: [
+        {
+          label: 'Actual Hours',
+          data: predictionHistory.map(p => p.actual),
+          borderColor: 'rgba(79, 70, 229, 1)',
+          backgroundColor: 'rgba(79, 70, 229, 0.1)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+        },
+        {
+          label: 'Predicted Hours',
+          data: predictionHistory.map(p => p.predicted),
+          borderColor: 'rgba(168, 85, 247, 1)',
+          backgroundColor: 'rgba(168, 85, 247, 0.1)',
+          borderWidth: 2,
+          borderDash: [5, 5],
+          fill: true,
+          tension: 0.4,
+        },
+        {
+          label: 'Target',
+          data: predictionHistory.map(() => currentGoal.targetHours),
+          borderColor: 'rgba(34, 197, 94, 1)',
+          backgroundColor: 'rgba(34, 197, 94, 0.1)',
+          borderWidth: 2,
+          borderDash: [10, 5],
+          fill: false,
+        },
+      ],
+    };
+    
+    const options = {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: 'Study Hours',
+          },
+        },
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top' as const,
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context: any) {
+              return `${context.dataset.label}: ${context.parsed.y.toFixed(1)} hours`;
+            }
+          }
+        }
+      },
+    };
+    
+    return (
+      <div className="h-64">
+        <Line data={data} options={options} />
+      </div>
+    );
+  };
   
   // Render chart components
   const renderWeeklyChart = () => {
@@ -479,12 +891,101 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
   return (
     <div id="study-report-container" className="max-w-6xl mx-auto">
       <style jsx>{printStyles}</style>
+      
+      {/* Goal Setting Modal */}
+      {showGoalModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 print-hide">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h2 className="text-2xl font-bold mb-4">Set Study Goal 🎯</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Target Study Hours
+                </label>
+                <input
+                  type="number"
+                  value={targetHours}
+                  onChange={(e) => setTargetHours(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  min="1"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Target Sessions
+                </label>
+                <input
+                  type="number"
+                  value={targetSessions}
+                  onChange={(e) => setTargetSessions(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  min="1"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Deadline (Days from now)
+                </label>
+                <input
+                  type="number"
+                  value={deadlineDays}
+                  onChange={(e) => setDeadlineDays(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  min="1"
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex space-x-3">
+              <button
+                onClick={handleCreateGoal}
+                className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+              >
+                Create Goal
+              </button>
+              <button
+                onClick={() => setShowGoalModal(false)}
+                className="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
       <div className="flex justify-between items-center mb-6 print-hide">
         <div>
           <h1 className="text-2xl font-bold">Study Progress Report</h1>
           <p className="text-slate-500">Analyze your study habits and progress</p>
         </div>
         <div className="flex space-x-2">
+          {!currentGoal && (
+            <>
+              <button
+                onClick={() => setShowGoalModal(true)}
+                className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 flex items-center"
+              >
+                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Set Goal
+              </button>
+              <button
+                onClick={async () => {
+                  console.log('[Debug] Checking goals in Firestore for userId:', userId);
+                  const snapshot = await db.collection('studyGoals').where('userId', '==', userId).get();
+                  console.log('[Debug] Total goals found:', snapshot.size);
+                  snapshot.docs.forEach(doc => {
+                    console.log('[Debug] Goal:', doc.id, doc.data());
+                  });
+                }}
+                className="px-3 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 text-sm"
+                title="Debug: Check goals"
+              >
+                🔍
+              </button>
+            </>
+          )}
           <select
             value={reportPeriod}
             onChange={(e) => setReportPeriod(e.target.value as 'week' | 'month' | 'year')}
@@ -551,6 +1052,223 @@ const StudyProgressReport: React.FC<StudyProgressReportProps> = ({ userId }) => 
         </Card>
       ) : (
         <div className="space-y-6">
+          {/* Goal Progress with AI Prediction */}
+          {currentGoal && prediction && (
+            <Card>
+              <div className="p-6 card-print bg-gradient-to-r from-indigo-50 to-purple-50">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-800 flex items-center">
+                      🎯 Current Study Goal
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Deadline: {currentGoal.deadline.toDate().toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                      prediction.onTrack ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                    }`}>
+                      {prediction.onTrack ? '✓ On Track' : '⚠ Needs Effort'}
+                    </span>
+                    <button
+                      onClick={handleCancelGoal}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-full transition-colors print-hide"
+                      title="Cancel Goal"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Progress Bars */}
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="font-medium">Hours Progress</span>
+                        <span>
+                          {(() => {
+                            const startingHours = (currentGoal as any).startingHours || 0;
+                            const hoursSinceGoal = (metrics?.totalHours || 0) - startingHours;
+                            return `${hoursSinceGoal.toFixed(1)} / ${currentGoal.targetHours}`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-3">
+                        <div 
+                          className="bg-indigo-600 h-3 rounded-full transition-all duration-500"
+                          style={{ 
+                            width: `${(() => {
+                              const startingHours = (currentGoal as any).startingHours || 0;
+                              const hoursSinceGoal = (metrics?.totalHours || 0) - startingHours;
+                              return Math.min(100, (hoursSinceGoal / currentGoal.targetHours) * 100);
+                            })()}%` 
+                          }}
+                        ></div>
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="font-medium">Sessions Progress</span>
+                        <span>
+                          {(() => {
+                            const startingSessions = (currentGoal as any).startingSessions || 0;
+                            const sessionsSinceGoal = (metrics?.totalSessions || 0) - startingSessions;
+                            return `${sessionsSinceGoal} / ${currentGoal.targetSessions}`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-3">
+                        <div 
+                          className="bg-purple-600 h-3 rounded-full transition-all duration-500"
+                          style={{ 
+                            width: `${(() => {
+                              const startingSessions = (currentGoal as any).startingSessions || 0;
+                              const sessionsSinceGoal = (metrics?.totalSessions || 0) - startingSessions;
+                              return Math.min(100, (sessionsSinceGoal / currentGoal.targetSessions) * 100);
+                            })()}%` 
+                          }}
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* AI Prediction */}
+                  <div className="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 className="font-bold text-lg mb-3 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                      </svg>
+                      AI Prediction
+                    </h3>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Predicted Hours:</span>
+                        <span className="font-semibold">{prediction.predictedHours.toFixed(1)} hrs</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Days Remaining:</span>
+                        <span className="font-semibold">{prediction.daysRemaining} days</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Hours Needed:</span>
+                        <span className="font-semibold">{prediction.hoursNeeded.toFixed(1)} hrs</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Daily Target:</span>
+                        <span className="font-semibold text-indigo-600">{prediction.dailyTarget.toFixed(1)} hrs/day</span>
+                      </div>
+                      <div className="mt-3 pt-3 border-t">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600">Confidence:</span>
+                          <div className="flex items-center">
+                            <div className="w-24 bg-gray-200 rounded-full h-2 mr-2">
+                              <div 
+                                className="bg-green-500 h-2 rounded-full"
+                                style={{ width: `${prediction.confidence * 100}%` }}
+                              ></div>
+                            </div>
+                            <span className="text-xs font-semibold">{(prediction.confidence * 100).toFixed(0)}%</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {prediction.hoursNeeded > 0 && (
+                  <div className={`mt-4 p-3 rounded-lg ${
+                    prediction.onTrack ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                  }`}>
+                    <p className="text-sm font-medium">
+                      {prediction.onTrack 
+                        ? `🌟 Great job! Keep studying ${prediction.dailyTarget.toFixed(1)} hours daily to stay on track.`
+                        : `⚡ You need to study ${prediction.dailyTarget.toFixed(1)} hours daily to reach your goal. Let's push harder!`
+                      }
+                    </p>
+                  </div>
+                )}
+                
+                {/* Prediction Trend Chart */}
+                {predictionHistory.length > 1 && (
+                  <div className="mt-6">
+                    <h3 className="font-bold text-lg mb-3">Progress Trend (Last 7 Days)</h3>
+                    {renderPredictionChart()}
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+          
+          {/* Goal History */}
+          {goalHistory.length > 0 && (
+            <Card>
+              <div className="p-6 card-print">
+                <h3 className="text-lg font-bold mb-4 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
+                  </svg>
+                  Goal History
+                </h3>
+                <div className="space-y-3">
+                  {goalHistory.map((goal, index) => {
+                    const isCancelled = (goal as any).cancelled;
+                    const isCompleted = goal.completed && !isCancelled;
+                    const dateLabel = isCancelled ? 'Cancelled' : 'Completed';
+                    const dateValue = isCancelled 
+                      ? (goal as any).cancelledAt?.toDate().toLocaleDateString() 
+                      : (goal as any).completedAt?.toDate().toLocaleDateString();
+                    const daysCount = isCancelled 
+                      ? (goal as any).daysActive 
+                      : (goal as any).daysToComplete;
+                    
+                    return (
+                      <div key={goal.id || index} className={`border rounded-lg p-4 ${
+                        isCompleted ? 'bg-green-50' : 'bg-gray-50'
+                      }`}>
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <p className="font-semibold text-gray-900">
+                              {(goal as any).finalHours?.toFixed(1) || 0} hours achieved
+                            </p>
+                            <p className="text-sm text-gray-600">
+                              Target: {goal.targetHours} hours in {daysCount || 0} days
+                            </p>
+                            <p className="text-xs text-gray-500 mt-1">
+                              {dateLabel}: {dateValue || 'N/A'}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end">
+                            {isCompleted ? (
+                              <>
+                                <span className="px-2 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded">
+                                  ✓ Completed
+                                </span>
+                                {(goal as any).exceededBy?.hours > 0 && (
+                                  <span className="text-xs text-indigo-600 mt-1">
+                                    +{(goal as any).exceededBy.hours.toFixed(1)} hrs extra!
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="px-2 py-1 bg-gray-200 text-gray-700 text-xs font-semibold rounded">
+                                ✕ Cancelled
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </Card>
+          )}
+          
           {/* Summary Statistics */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 card-print">
             <h2 className="col-span-full text-xl font-bold text-slate-800 mb-4">Summary Statistics</h2>

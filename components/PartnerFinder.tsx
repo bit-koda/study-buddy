@@ -52,7 +52,7 @@ export default function PartnerFinder() {
   const [users, setUsers] = useState<User[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showStudyTracker, setShowStudyTracker] = useState(false);
@@ -66,6 +66,13 @@ export default function PartnerFinder() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
+
+  // Auto study session detection
+  const [isStudying, setIsStudying] = useState(false);
+  const [studyStartTime, setStudyStartTime] = useState<Date | null>(null);
+  const [activityCount, setActivityCount] = useState(0);
+  const [showStudyPrompt, setShowStudyPrompt] = useState(false);
+  const [detectedStudyMinutes, setDetectedStudyMinutes] = useState(0);
 
   const currentUser = firebase.auth().currentUser;
   const currentUserId = currentUser?.uid || "";
@@ -111,6 +118,86 @@ export default function PartnerFinder() {
 
     return () => unsubscribe();
   }, [currentUserId]);
+
+  // 🎯 Auto Study Session Detection
+  useEffect(() => {
+    let activityTimer: NodeJS.Timeout;
+    let checkTimer: NodeJS.Timeout;
+
+    const trackActivity = () => {
+      setActivityCount(prev => prev + 1);
+      
+      // If user is active and not currently in a study session, start tracking
+      if (!isStudying && activityCount > 5) {
+        setIsStudying(true);
+        setStudyStartTime(new Date());
+        console.log("📚 Study session detected - tracking started");
+      }
+
+      // Reset activity timer
+      clearTimeout(activityTimer);
+      activityTimer = setTimeout(() => {
+        // No activity for 5 minutes - consider study session ended
+        if (isStudying && studyStartTime) {
+          const studyMinutes = Math.floor((new Date().getTime() - studyStartTime.getTime()) / 60000);
+          
+          // Only log if session was at least 10 minutes
+          if (studyMinutes >= 10) {
+            setDetectedStudyMinutes(studyMinutes);
+            setShowStudyPrompt(true);
+          }
+          
+          setIsStudying(false);
+          setStudyStartTime(null);
+          setActivityCount(0);
+          console.log(`⏹️ Study session ended - ${studyMinutes} minutes detected`);
+        }
+      }, 5 * 60 * 1000); // 5 minutes of inactivity
+    };
+
+    // Check for ongoing study session every minute
+    checkTimer = setInterval(() => {
+      if (isStudying && studyStartTime) {
+        const studyMinutes = Math.floor((new Date().getTime() - studyStartTime.getTime()) / 60000);
+        console.log(`⏱️ Ongoing study session: ${studyMinutes} minutes`);
+      }
+    }, 60000);
+
+    // Track user interactions
+    const events = ['click', 'keydown', 'scroll', 'mousemove'];
+    events.forEach(event => {
+      window.addEventListener(event, trackActivity);
+    });
+
+    return () => {
+      clearTimeout(activityTimer);
+      clearInterval(checkTimer);
+      events.forEach(event => {
+        window.removeEventListener(event, trackActivity);
+      });
+    };
+  }, [isStudying, studyStartTime, activityCount]);
+
+  // Auto-save study session on page unload
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isStudying && studyStartTime) {
+        const studyMinutes = Math.floor((new Date().getTime() - studyStartTime.getTime()) / 60000);
+        
+        if (studyMinutes >= 10) {
+          // Attempt to log the session
+          autoLogStudySession(studyMinutes);
+          
+          // Show browser warning
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isStudying, studyStartTime]);
 
   // 🔖 Mark as Read
   const markAsRead = async (id: string) => {
@@ -228,7 +315,9 @@ export default function PartnerFinder() {
   };
 
   // Log a study session
-  const logStudySession = async () => {
+  const logStudySession = async (duration?: number) => {
+    const minutes = duration || studyDuration;
+    
     if (!currentUserId) {
       alert("Please log in to track your study sessions");
       setShowStudyTracker(false);
@@ -263,7 +352,7 @@ export default function PartnerFinder() {
       }
       
       // Calculate level based on total study hours
-      const hoursToAdd = studyDuration / 60;
+      const hoursToAdd = minutes / 60;
       const totalHours = (userData.totalStudyHours || 0) + hoursToAdd;
       const newLevel = Math.floor(Math.sqrt(totalHours) + 1); // Simple level formula: sqrt(hours) + 1
       
@@ -279,10 +368,11 @@ export default function PartnerFinder() {
       // Add entry to study sessions collection
       await db.collection("studySessions").add({
         userId: currentUserId,
-        duration: studyDuration,
+        duration: minutes,
         subject: userData.subject || userData.subjectStrength || "General Study",
         timestamp: firebase.firestore.Timestamp.now(),
-        notes: `Study session on ${new Date().toLocaleDateString()}`
+        notes: `Study session on ${new Date().toLocaleDateString()}`,
+        autoDetected: duration ? true : false
       });
       
       // Create a notification for the achievement
@@ -306,16 +396,45 @@ export default function PartnerFinder() {
       
       setShowStudyTracker(false);
       
-      // Show confirmation message
-      alert(`Study session of ${studyDuration} minutes logged successfully!`);
+      return true;
     } catch (err) {
       console.error("❌ Error logging study session:", err);
-      alert("There was an error logging your study session. Please try again.");
+      return false;
     }
   };
 
+  // Auto-log study session (called by detection system)
+  const autoLogStudySession = async (minutes: number) => {
+    const success = await logStudySession(minutes);
+    if (success) {
+      console.log(`✅ Auto-logged study session: ${minutes} minutes`);
+    }
+  };
+
+  // Handle study prompt response
+  const handleStudyPromptAccept = async () => {
+    const success = await logStudySession(detectedStudyMinutes);
+    if (success) {
+      alert(`Study session of ${detectedStudyMinutes} minutes logged successfully!`);
+    } else {
+      alert("There was an error logging your study session. Please try again.");
+    }
+    setShowStudyPrompt(false);
+    setDetectedStudyMinutes(0);
+  };
+
+  const handleStudyPromptDecline = () => {
+    setShowStudyPrompt(false);
+    setDetectedStudyMinutes(0);
+  };
+
   const filteredUsers =
-    filter === "all" ? users : users.filter((u) => u.subject === filter);
+    filter === "All" 
+      ? users.filter((u) => u.id !== currentUserId)
+      : users.filter((u) => {
+          const userSubject = u.subjectStrength || u.subject;
+          return userSubject === filter && u.id !== currentUserId;
+        });
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
@@ -373,7 +492,7 @@ export default function PartnerFinder() {
 
       {/* Filter */}
       <div className="flex gap-3 mb-4">
-        {["all", "STEM", "Arts", "Commerce"].map((cat) => (
+        {["All", "STEM", "Humanities", "Arts", "Languages"].map((cat) => (
           <button
             key={cat}
             onClick={() => setFilter(cat)}
@@ -496,13 +615,66 @@ export default function PartnerFinder() {
                 Cancel
               </button>
               <button
-                onClick={logStudySession}
+                onClick={() => logStudySession()}
                 className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
               >
                 Log Session
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 🎯 Auto-Detected Study Session Prompt */}
+      {showStudyPrompt && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-30">
+          <div className="bg-white w-96 rounded-lg shadow-lg p-6">
+            <div className="text-center mb-4">
+              <span className="text-4xl">📚</span>
+              <h3 className="text-xl font-bold mt-2">Study Session Detected!</h3>
+            </div>
+            
+            <p className="text-gray-600 mb-4 text-center">
+              We detected you've been actively studying for <span className="font-bold text-green-600">{detectedStudyMinutes} minutes</span>.
+              Would you like to log this session?
+            </p>
+            
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+              <p className="text-sm text-blue-800">
+                ✨ Logging this session will:
+              </p>
+              <ul className="text-sm text-blue-700 mt-2 space-y-1">
+                <li>• Update your study statistics</li>
+                <li>• Maintain your study streak</li>
+                <li>• Increase your study level</li>
+              </ul>
+            </div>
+            
+            <div className="flex gap-3">
+              <button
+                onClick={handleStudyPromptDecline}
+                className="flex-1 px-4 py-2 border rounded text-gray-600 hover:bg-gray-100"
+              >
+                No, thanks
+              </button>
+              <button
+                onClick={handleStudyPromptAccept}
+                className="flex-1 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+              >
+                Yes, log it!
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active Study Session Indicator */}
+      {isStudying && studyStartTime && (
+        <div className="fixed bottom-24 right-6 bg-green-600 text-white px-4 py-2 rounded-full shadow-lg flex items-center space-x-2 animate-pulse">
+          <span className="text-lg">📚</span>
+          <span className="text-sm font-medium">
+            Studying: {Math.floor((new Date().getTime() - studyStartTime.getTime()) / 60000)} min
+          </span>
         </div>
       )}
 
